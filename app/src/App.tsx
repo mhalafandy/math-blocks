@@ -385,7 +385,6 @@ export function App() {
 
       <CommandPalette commands={commands} />
       <SaveDialog />
-      <PromptHost />
       <ConversionReport />
       <ReferencePicker />
       <TemplateDialog onSend={() => void insertIntoWord()} />
@@ -414,6 +413,8 @@ export function App() {
       <AccentsDialog />
       <SettingsDialog />
       <ProgressWindow />
+      {/* Questions come last: above the settings and every other window of the app. */}
+      <PromptHost />
       <ShortcutsDialog />
       <LargeOperatorsSheet />
       <RecognitionDialog />

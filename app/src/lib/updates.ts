@@ -34,6 +34,9 @@ async function checkChannel(channel: "stable" | "test" | "rollback"): Promise<Fo
 }
 
 export async function checkForUpdate(manual: boolean) {
+  if (manual && !isDesktop()) return useApp.getState().notify("Updates are checked by the desktop app.");
+  if (manual && ready) return useApp.getState().notify("An update is ready: restart MathBlocks to install it.");
+  if (manual && checking) return useApp.getState().notify("Already checking for updates…");
   if (!isDesktop() || checking || ready) return;
   checking = true;
   const app = useApp.getState();
@@ -62,7 +65,7 @@ export async function checkForUpdate(manual: boolean) {
 
 /** Goes back to the stable build before the current one (one click; asks first). */
 export async function rollbackToPreviousStable() {
-  if (!isDesktop()) return;
+  if (!isDesktop()) return useApp.getState().notify("Rolling back is done by the desktop app.");
   const app = useApp.getState();
   try {
     const found = await checkChannel("rollback");

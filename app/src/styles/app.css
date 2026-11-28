@@ -369,7 +369,7 @@ kbd {
 .palette .group { font-size: 11px; color: var(--text-3); width: 48px; }
 .palette .title { flex: 1; }
 .toast {
-  position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%); z-index: 20;
+  position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%); z-index: 1000;
   background: var(--text); color: var(--bg); padding: 8px 14px; border-radius: 8px; box-shadow: var(--shadow);
   animation: toast-in 0.15s ease-out;
 }
@@ -464,7 +464,7 @@ kbd {
 
 /* ================================================================ context menu & dialogs */
 .context-menu {
-  position: fixed; z-index: 40; min-width: 210px; padding: 4px;
+  position: fixed; z-index: 1000; min-width: 210px; padding: 4px;
   background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow);
   animation: pop 0.08s ease-out;
 }
@@ -869,12 +869,6 @@ html.preview-window body { background: var(--bg); }
 .settings-head h2 { margin: 0; font-size: 15px; }
 .settings-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 14px 20px 20px; }
 .settings-embedded > h3 { margin: 0 0 12px; font-size: 16px; }
-/* Six pages; each holds its sections one under the other, with links to them at the top. */
-.settings-page-title { margin: 0 0 8px; font-size: 20px; }
-.settings-toc { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
-.settings-section { scroll-margin-top: 8px; }
-.settings-section + .settings-section { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border); }
-.settings-result { display: block; }
 .settings-field { display: grid; grid-template-columns: 240px 1fr; gap: 6px 14px; align-items: center; margin: 0 0 14px; }
 .settings-field > small { grid-column: 2; }
 
@@ -1009,3 +1003,58 @@ body:has(.modal-backdrop:not(.progress-backdrop)) .progress-backdrop, body:has(.
 @media (prefers-reduced-motion: reduce) { .progress-fill.indeterminate { animation: none; width: 100%; opacity: 0.4; } }
 .progress-count { margin: 0; font-variant-numeric: tabular-nums; font-size: 12.5px; color: var(--text-2); }
 .progress-text { margin: 2px 0 0; min-height: 1.3em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ================================================================ Settings pages (SettingsKit) */
+.settings-head h2 { margin: 0; font-size: 18px; }
+.settings-back { font-weight: 600; }
+.settings-result { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
+.settings-result .muted { font-size: 11px; }
+.set-section { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); padding: 14px 16px 6px; margin: 0 0 16px; scroll-margin-top: 10px; }
+.set-section-head { margin: 0 0 6px; }
+.set-section-head h3 { margin: 0; font-size: 14.5px; }
+.set-purpose { margin: 2px 0 0; color: var(--text-2); font-size: 12.5px; }
+.set-rows { display: flex; flex-direction: column; }
+/* Label on the left, control on the right, preview after it; the same columns on every page. */
+.set-row { display: grid; grid-template-columns: minmax(170px, 34%) minmax(0, 1fr) auto; align-items: center; gap: 6px 14px; padding: 9px 0; border-top: 1px solid var(--border); scroll-margin: 40px; border-radius: 6px; }
+.set-section-head + .set-rows > .set-row:first-child { border-top: none; }
+.set-label { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text); }
+.set-hint { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--border); color: var(--text-3); font-size: 10.5px; cursor: help; flex: 0 0 auto; }
+.set-hint:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.set-control { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.set-control select { max-width: 100%; min-width: 180px; }
+.set-control input[type="number"] { width: 6em; }
+.set-keys { width: 10em; font-family: var(--mono, ui-monospace, monospace); }
+.set-keys[aria-invalid="true"] { border-color: var(--bad); }
+.set-issue { color: var(--bad); font-size: 12px; }
+.set-value { color: var(--text-2); font-size: 13px; }
+.set-value.good { color: var(--good); }
+.set-preview { justify-self: end; display: flex; align-items: center; min-height: 32px; }
+.set-drawn { display: inline-flex; align-items: center; padding: 4px 8px; border-radius: 6px; background: #fff; border: 1px solid var(--border); max-width: 260px; overflow: hidden; }
+.set-drawn svg { max-height: 40px; width: auto; }
+.set-sample { padding: 4px 10px; border-radius: 6px; background: #fff; color: #000; border: 1px solid var(--border); font-size: 15px; }
+.set-note { margin: 4px 0 8px; }
+.set-more { border-top: 1px solid var(--border); margin-top: 2px; }
+.set-more > summary { cursor: pointer; padding: 9px 0; color: var(--text-2); font-size: 12.5px; list-style: none; }
+.set-more > summary::-webkit-details-marker { display: none; }
+.set-more > summary::before { content: "›"; display: inline-block; width: 14px; transition: transform 0.12s; }
+.set-more[open] > summary::before { transform: rotate(90deg); }
+.set-more .set-row:first-child { border-top: none; }
+.set-page-foot { display: flex; justify-content: flex-end; padding: 4px 2px 8px; }
+/* A searched option: highlighted for a moment. */
+.set-found { animation: set-found 2.2s ease-out; }
+@keyframes set-found { 0%, 35% { background: var(--accent-soft); box-shadow: 0 0 0 2px var(--accent); } 100% { background: transparent; box-shadow: 0 0 0 2px transparent; } }
+@media (prefers-reduced-motion: reduce) { .set-found { animation: none; background: var(--accent-soft); } }
+/* On/off switch. */
+.toggle { position: relative; width: 38px; height: 22px; border-radius: 11px; border: 1px solid var(--border); background: var(--surface-2); padding: 0; cursor: pointer; flex: 0 0 auto; transition: background 0.15s; }
+.toggle .toggle-knob { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--text-3); transition: transform 0.15s, background 0.15s; }
+.toggle.on { background: var(--accent); border-color: var(--accent); }
+.toggle.on .toggle-knob { transform: translateX(16px); background: #fff; }
+.toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.toggle:disabled { opacity: 0.5; cursor: default; }
+@media (max-width: 760px) { .set-row { grid-template-columns: 1fr; } .set-preview { justify-self: start; } }
+.set-control button:not(.toggle):not(.link-button), .set-page-foot button:not(.link-button) { border: 1px solid var(--border); background: var(--surface-2); padding: 4px 12px; border-radius: 6px; color: var(--text); font-size: 12.5px; }
+.set-control button:not(.toggle):not(.link-button):hover:not(:disabled) { border-color: var(--accent); }
+.set-control button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.set-control button:disabled { opacity: 0.5; cursor: default; }
+/* A dialog opened from the settings (a question, the font sheet, Check style…) is drawn above the settings window. */
+.modal-backdrop:not(.settings-backdrop):not(.progress-backdrop) { z-index: 950; }

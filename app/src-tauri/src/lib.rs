@@ -21,6 +21,17 @@ fn app_version() -> &'static str {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // One MathBlocks at a time: a second start (Start menu, Word's add-in, a restart after an update while
+        // the old one is still closing) hands over to the running one, which comes to the front; the second
+        // exits before it registers anything (two processes would fight over the Word shortcuts).
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            use tauri::Manager;
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_dialog::init())
@@ -32,6 +43,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_version,
             shortcuts::set_word_shortcuts,
+            shortcuts::held_word_shortcuts,
             shortcuts::probe_word_shortcuts,
             updates::update_check,
             updates::update_download,
@@ -74,7 +86,9 @@ pub fn run() {
         .setup(|app| {
             pipe::start(app.handle().clone());
             connector_install::start(app.handle().clone());
-            shortcuts::register(app.handle());
+            // The Word shortcuts are registered by the app's main window only (shortcuts::set_word_shortcuts), once
+            // it has read Settings; the shell only puts back a keyboard layout a stopped probe left behind.
+            shortcuts::restore_layout_after_stop();
             // The math fonts for large operators: installed again for the user if one is missing.
             {
                 let handle = app.handle().clone();

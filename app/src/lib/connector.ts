@@ -194,7 +194,9 @@ class ConnectorClient {
         else if (params.command === "toggleLatex") void import("./wordShortcuts").then((m) => m.toggleLatexAtCursor());
         else if (params.command === "selfTest") {
           // The ribbon's self-test button shows only with developer tools on.
+          // (The button is shown only with developer tools on; a stale one says so instead of doing nothing.)
           if (useApp.getState().developerTools) void import("./selfTest").then((m) => m.runWordSelfTest());
+          else useApp.getState().notify("The self-test is a developer tool: turn on Settings → Developer tools → Developer tools, then run it again.", "error");
         }
         else {
           // These show a dialog of the app (conversion report, list of symbols; the reference picker for an older add-in).

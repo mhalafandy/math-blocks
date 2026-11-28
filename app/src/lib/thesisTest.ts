@@ -143,6 +143,8 @@ export async function thesisTestCommand() {
   const app = useApp.getState();
   const { askConfirm } = await import("../components/Dialogs");
   if (!(await askConfirm("Large-document test", "Generate a generic document of about 300 pages (1500 equations, 1000 references) and run every whole-document operation on it, timed. It takes a while (about 20–40 minutes) and opens its own document; your documents are not touched.", "Run"))) return;
+  // The run shows in front (the settings close).
+  (await import("./settingsStore")).useSettings.getState().set({ open: false });
   const t0 = performance.now();
   const startedAt = new Date();
   const { withProgress } = await import("./progress");

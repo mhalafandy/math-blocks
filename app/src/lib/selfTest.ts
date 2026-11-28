@@ -93,9 +93,22 @@ const CORE_SECTIONS = new Set([
 let runProgress: import("./progress").Progress | null = null;
 export async function runWordSelfTest(o: { full?: boolean } = {}): Promise<string | null> {
   const { beginProgress } = await import("./progress");
+  // The run shows in front: the settings close (the progress window and Word's test documents are visible).
+  (await import("./settingsStore")).useSettings.getState().set({ open: false });
+  // The add-in accepts test requests only with developer tools on (it is told at every connection): if it
+  // refuses, it is told again and asked once more; any other failure to start is said, never silent.
+  const app = useApp.getState();
+  if (app.connector.connected && addinSupports("setDeveloperTools")) {
+    if (!app.developerTools) app.setPrefs({ developerTools: true });
+    await connector.request("setDeveloperTools", { on: true }).catch(() => undefined);
+  }
   runProgress = beginProgress(o.full ? "Word self-test (full run)" : "Word self-test (core run)", { total: o.full ? undefined : CORE_SECTIONS.size });
   try {
     return await runWordSelfTestSections(o);
+  } catch (e) {
+    const why = e instanceof Error ? e.message : String(e);
+    useApp.getState().notify(`The Word self-test could not run: ${why}`, "error");
+    return null;
   } finally {
     runProgress?.end();
     runProgress = null;
@@ -573,6 +586,33 @@ async function runWordSelfTestSections(o: { full?: boolean }): Promise<string | 
       check("Word's Ctrl+Alt keys on this PC", null, assigned.filter((x) => /^Ctrl\+Alt\+[^+]+$/.test(x.keys)).map((x) => `${x.keys} ${x.command}`).join("; "));
       check("keys of macros and add-ins (MathType and others)", null, assigned.filter((x) => x.category !== "wdKeyCategoryCommand").map((x) => `${x.keys} ${x.command}`).join("; ") || "none");
       await smoke("writeFile", { file: "word keys.txt", text: assigned.map((x) => `${x.keys}\t${x.command}\t${x.category.replace("wdKeyCategory", "")}`).join("\r\n") });
+      // Registered by this process, each once: after start (also the first start after an update), and again
+      // after a change in Settings (one key moved and back).
+      {
+        const { isDesktop } = await import("./connector");
+        if (isDesktop()) {
+          const { invoke } = await import("@tauri-apps/api/core");
+          const held = async () => (await invoke<[string, string][]>("held_word_shortcuts").catch(() => null)) ?? null;
+          const want = Object.entries(mine).filter(([, k]) => !!k).sort();
+          const same = (h: [string, string][] | null) => !!h && h.length === want.length && want.every(([n, k]) => h.filter(([hn, hk]) => hn === n && hk === k).length === 1);
+          const atStart = await held();
+          check("Word shortcuts: all registered by this process, each once (after start)", atStart === null ? null : same(atStart), atStart === null ? "older shell: not reported" : atStart.map(([n, k]) => `${k} ${n}`).join("; "));
+          if (atStart !== null) {
+            const before = { ...useApp.getState().wordKeys };
+            const freeKey = right.map((k) => `Ctrl+Alt+${k}`).find((k) => !Object.values(mine).includes(k) && !assigned.some((x) => x.keys === k) && !["Ctrl+Alt+U", "Ctrl+Alt+I", "Ctrl+Alt+N"].includes(k));
+            if (freeKey) {
+              useApp.getState().setPrefs({ wordKeys: { ...before, reference: freeKey } });
+              await new Promise((r) => setTimeout(r, 800));
+              const moved = await held();
+              const ok = !!moved && moved.filter(([n]) => n === "reference").length === 1 && moved.some(([n, k]) => n === "reference" && k === freeKey) && moved.length === atStart.length;
+              useApp.getState().setPrefs({ wordKeys: before });
+              await new Promise((r) => setTimeout(r, 800));
+              const back = await held();
+              check("…and after a change in Settings (one key moved and back), still each once", ok && same(back), `moved to ${freeKey}: ${ok ? "ok" : JSON.stringify(moved)}; back: ${same(back) ? "ok" : JSON.stringify(back)}`);
+            } else check("…and after a change in Settings", null, "no free Ctrl+Alt key on this PC to move one to");
+          }
+        }
+      }
       // The editor's own keys (equation type): only in the MathBlocks windows, never registered system-wide, so in
       // Word they keep Word's meaning. By physical key: the same with the Arabic (101) layout. Not pressed in Word
       // (Ctrl+Alt+I and N would run Word's own commands).

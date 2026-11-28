@@ -79,12 +79,33 @@ export function migrateWordKeys(keys: Record<string, string>): Record<string, st
   return out;
 }
 
+/** One shortcut the shell could not register: `taken` when Windows says another program holds those keys. */
+export interface ShortcutFailure {
+  name: string;
+  keys: string;
+  taken: boolean;
+  detail: string;
+}
+
 /** Sends the set to the shell (system-wide registration); returns the ones it could not register. */
-export async function applyWordKeys(keys: Record<string, string>): Promise<string[]> {
+export async function applyWordKeys(keys: Record<string, string>): Promise<ShortcutFailure[]> {
   try {
     const { invoke } = await import("@tauri-apps/api/core");
-    return await invoke<string[]>("set_word_shortcuts", { shortcuts: Object.entries(keys).filter(([, v]) => !checkWordKeys(v)) });
+    const r = await invoke<(ShortcutFailure | string)[]>("set_word_shortcuts", { shortcuts: Object.entries(keys).filter(([, v]) => !checkWordKeys(v)) });
+    // An older shell answered with text.
+    return r.map((f) => (typeof f === "string" ? { name: "", keys: f.split(":")[1]?.trim().split(" ")[0] ?? f, taken: /already registered/i.test(f), detail: f } : f));
   } catch {
     return []; // browser preview, or an older shell
   }
+}
+
+/** The message for shortcuts that could not be registered: which keys, and why in plain words. */
+export function shortcutFailureText(failed: ShortcutFailure[]): string {
+  const taken = failed.filter((f) => f.taken);
+  const other = failed.filter((f) => !f.taken);
+  const label = (f: ShortcutFailure) => `${f.keys}${f.name && WORD_KEY_LABELS[f.name as WordKeyName] ? ` (${WORD_KEY_LABELS[f.name as WordKeyName].toLowerCase()})` : ""}`;
+  const parts: string[] = [];
+  if (taken.length) parts.push(`${taken.map(label).join(", ")} ${taken.length === 1 ? "is" : "are"} in use by another program, so ${taken.length === 1 ? "it does" : "they do"} not work in Word. Close that program and press Retry, or choose other keys in Settings → Word.`);
+  if (other.length) parts.push(`${other.map(label).join(", ")} could not be set up.`);
+  return parts.join(" ");
 }

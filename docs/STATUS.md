@@ -2,25 +2,58 @@
 
 Updated at the end of every round. Public repository: generic content only. Earlier rounds: `docs/status-archive/`.
 
-## Latest round — 0.1.178 (UX follow-up, candidate for stable)
+## Latest round — 0.1.179 (fixes for stable + Settings redesign)
 
-**Stable: 0.1.175.** **Test channel:** 0.1.178, CI passed: ready for the core self-test. 0.1.177 checks on your PC: all OK.
+**Stable: 0.1.175.** **Test channel:** 0.1.179 — CI result below once checked. **Gate unchanged:** core self-test `RESULT: PASS`, the 4 manual checks, then Promote.
 
-**Built:**
-- Settings: six real pages (Appearance, Notation, Editing, Word, Backups and updates, Developer tools), each with its sections one under the other and links to them at the top. 0.1.177 only grouped the 15 old pages under small headings in the side list, which still looked like the old layout; there is one Settings window (no add-in settings), so this is what every entry point opens. Search and old links open the page scrolled to the section.
-- Editing → "Style bar over a selection" (default on); off, the bar never shows. Its actions are in the right-click menu too (Bold, Italic ↔ upright, Accent ▸, the kind's Plain and Style…).
-- Nested kinds: making a kind of a selection on another kind's drawing (its harpoon or bold, not its letter) took the inner kind apart (raw `\overrightharpoon{b}` + an empty kind); now the new kind goes around it (`\tens{a+\cmat{\pvec{b}}}`). Typing and Backspace in nested kinds were already fine. CI: two- and three-level cases in the UI check and in editor-keys-check.
-- Caret colour per kind (the innermost kind it is in; plain maths keeps the accent colour); 8 colours, each with a light-theme and a dark-theme value (≥ 4.5:1 on the light page).
-- Renames applied (labels only; stored settings and documents unchanged; built-in style presets show their current name in older documents too). "Classic picture: Times New Roman and Symbol, drawn by MathBlocks, the same on every PC"; Accents: "length (1 = standard length)", "stroke weight (1 = standard weight)", buttons "Default: heavier, fits the letter" / "Thin, fixed length". Kind presets and palette tips no longer name authors. Remaining "MathType" text is all import/convert (or the benchmark's comparison column).
-- Ctrl+Alt+U / I / N: handled inside the MathBlocks windows only, never registered system-wide, so Word keeps Ctrl+Alt+I / N. A Word shortcut can no longer be set to them. Self-test (now in the core run): not registered system-wide; Word's own use reported; in the editor I / N / U → inline / numbered / display with the Latin and the Arabic (101) layout. Not pressed in Word (it would run Word's commands).
-- B4: one progress window for the app's own long operations (MathType document file conversion, chapter files check with Cancel, LaTeX export, self-test / soak / large-document runs). It steps aside while another dialog is open. Word's whole-document operations keep the add-in's window.
+**1. Word shortcuts "could not be registered" at every start (all six):**
+- Cause: the shell registered the six defaults at start, then the app's set replaced them with `unregister_all()`, whose result was ignored. That call forgets every shortcut before Windows has released them and stops at the first failure, so Windows kept all six and every new registration was refused "already registered".
+- Now: registered from one place only (the app's main window, once it has read Settings); the same set again is a no-op; a changed set releases and registers shortcut by shortcut; a key Windows still reports held is released once and tried again.
+- Single instance: a second start (Start menu, Word's add-in, a restart while the old one closes) hands over to the running one, which comes to the front.
+- If another program really holds a key: a bar names the keys and the command ("… is in use by another program"), with **Retry** and **Settings**; no raw HotKey text.
+- Self-test (core, Word shortcuts section): every shortcut registered by this process, each once, after start (also the first start after an update) and after a change in Settings (one key moved and back).
 
-**The gate (unchanged except the shortcuts section):** core self-test of 0.1.178 → `RESULT: PASS`; the 4 manual checks; then Promote to stable. The core run now has 22 sections (+ "Word shortcuts").
+**2. Self-test could not be started:** the run's first request failing went nowhere (no message), and every message and question opened from Settings was drawn *behind* the Settings window (messages at a lower layer; question dialogs earlier in the page). Now: messages, questions and dialogs are above Settings; the run turns developer tools on in the add-in again and retries; any failure to start says why; Settings closes when a run starts; the ribbon button explains itself when developer tools are off.
+
+**3. Settings redesigned** (structure and screenshots below): six pages of separated sections (heading + purpose), label left / control right, toggles and dropdowns, rare options under More, hints on hover, live previews for visual choices, Reset this page, search that jumps to an option and highlights it, editors opened in place with ← Back. Duplicates removed (numbering, "ask before", kind prefix, editor zoom).
+
+**CI (new):** every Settings button on every page opens or runs its target (26), search jumps and highlights (3), Reset this page, editors in place and back, every old page name (16).
 
 ## Details
 
-- `SettingsDialog.tsx`: pages = groups; each section's dialog opened when its page shows (its own Close still closes the settings). `ui-check.ts`: page/section checks by section id; action rows checked per section.
-- `MathEditor.makeKindFromSelection`: checks the kinds in the saved form; if one was lost, puts the equation back and wraps the inner kind's atom. `updateKindCaret` (model ancestry) + `--kc-*` tokens.
-- `lib/progress.ts` + `ProgressWindow.tsx`; `lib/modeKeys.ts` (+ unit tests, Latin and Arabic).
-- Checks: 708 unit tests, typecheck, editor-keys-check, accent-index-check, UI check (incl. nested kinds, caret colour, progress window, style bar): all passed.
+### Settings: the new structure (written before building, then built as written)
+
+Every page: a short title; sections as separated groups (heading + one-line purpose); the most used options first, rare ones folded under **More**; label on the left, control on the right; toggles for on/off, dropdowns for choices; one-line descriptions, details on hover; a live preview next to visual choices; **Reset this page** at the bottom. Search jumps to the option and highlights it. Editors too large for a row (document style, kinds, accents fine-tuning, snippets, screenshot to LaTeX, list of symbols, benchmark) open inside the window from their section ("Edit…", with "← Back").
+
+- **Appearance** — how equations look in Word
+  - *Equations in Word*: Format (Classic picture / Native Word equation) [preview] · Size [preview] · Word preview window. More (native only): Spacing, Math font [sample], Vectors.
+  - *Document style*: current style [preview] · Edit… · Check the document…
+  - *Large operators*: Font (Symbol / Latin Modern / STIX Two / XITS / STIX Two + XITS contour) [preview].
+  - *Accents*: Preset (Default: heavier, fits the letter / Thin, fixed length) [preview] · Fine-tune…
+- **Notation** — what symbols mean and how equations are numbered
+  - *Notation kinds*: current preset [preview] · Edit kinds…
+  - *Rotation notation* (the Rotational dynamics collection): Notation · Physical vectors [preview].
+  - *Equation numbers*: Format · Brackets · References [sample]. More: Separator, Restart at, Chapter numbers from.
+  - *List of symbols*: Edit table layout…
+- **Editing** — how the editor behaves while you type
+  - *Typing*: Style bar over a selection · Suggestions from the document · Space Space opens the command palette. More: its delay.
+  - *Symbol palette*: Position. More: reset quick access, clear Recent and use counts, show the hints again.
+  - *Snippets*: Kind snippet prefix · Edit snippets…
+  - *Screenshot to LaTeX*: Set up…  · More: keyboard shortcuts sheet.
+- **Word** — the connection and the Ctrl+Alt shortcuts
+  - *Connection*: status · Ask before whole-document commands.
+  - *Word shortcuts*: one row per command (6) with its keys and a check; Reset to the default set.
+- **Backups and updates**
+  - *Updates*: this version · Channel (Stable / Test) · Check now. More: Roll back to the previous stable build.
+  - *Backups*: Open the backups folder.
+- **Developer tools** — tests and measurements for diagnosing a problem
+  - *Developer tools*: on/off. When on: *Self-tests* (core, full) · *Long tests* (soak, large-document) · *Measurements* (benchmark, large operators comparison sheet).
+
+**Merged / moved / removed:** numbering was shown twice (Equation look and Numbering) → once, under Notation; "Ask before whole-document commands" was twice (Equation look and Connection) → Word; the kind-snippet prefix was twice (Editor and Snippets) → Snippets; Rotation notation and Physical vectors moved from Equation look to Notation; links to sections now on the same page removed; Editor zoom removed (the zoom control on the editor does the same); the large operators comparison sheet stays in Developer tools (the choice itself is now a dropdown with a preview under Appearance).
+
+**Screenshots** (browser preview, generic): [Appearance](status-img/2026-11/settings-1-appearance.png) · [Notation](status-img/2026-11/settings-2-notation.png) · [Editing](status-img/2026-11/settings-3-editing.png) · [Word](status-img/2026-11/settings-4-word.png) · [Backups and updates](status-img/2026-11/settings-5-backups-and-updates.png) · [Developer tools](status-img/2026-11/settings-6-developer-tools.png)
+
+- Editors opened in place (document style, kinds, accents fine-tuning, snippets, screenshot to LaTeX, list of symbols, benchmark) keep their own layout inside the window for now.
+- Code: `SettingsKit.tsx` (Section, Row, Toggle, Select, Drawn preview), `SettingsDialog.tsx` (pages, editors in place, search over options, resets); `shortcuts.rs` (`HELD`, `set_word_shortcuts`, `held_word_shortcuts`); `tauri-plugin-single-instance`.
+- Checks: 708 unit tests, typecheck, editor-keys-check, accent-index-check, UI check (272): all passed. The Rust side is compiled by CI's Windows build (this environment cannot build it).
 - **Rule:** anything new written into Word gets a guard fixture first (`docs/DEVELOPMENT.md` §4); working style: `CLAUDE.md`.

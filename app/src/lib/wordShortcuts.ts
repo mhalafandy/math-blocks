@@ -224,15 +224,29 @@ export async function initWordShortcuts() {
   await listen("shortcut://inline", () => void editAtCursor({ display: false }));
   await listen("shortcut://display", () => void editAtCursor({ display: true }));
   // The set from Settings replaces the shell's defaults (and again whenever it changes).
-  const { applyWordKeys } = await import("./wordKeys");
+  const { applyWordKeys, shortcutFailureText } = await import("./wordKeys");
   let last = "";
+  const register = (keys: Record<string, string>) =>
+    void applyWordKeys(keys).then((failed) => {
+      if (!failed.length) {
+        if (useApp.getState().notice?.text.startsWith("Word shortcuts:")) useApp.getState().setNotice(null);
+        return;
+      }
+      useApp.getState().setNotice({
+        text: `Word shortcuts: ${shortcutFailureText(failed)}`,
+        actions: [
+          { label: "Retry", run: () => register(useApp.getState().wordKeys) },
+          { label: "Settings", run: () => void import("./settingsStore").then((m) => m.openSettings("wordKeys")) },
+        ],
+      });
+    });
+  // Registered by this window only, once at start and again when Settings changes the set (the shell makes the
+  // same set a no-op).
   const send = (keys: Record<string, string>) => {
     const k = JSON.stringify(keys);
     if (k === last) return;
     last = k;
-    void applyWordKeys(keys).then((failed) => {
-      if (failed.length) notify(`Some Word shortcuts could not be registered: ${failed.join("; ")}`, "error");
-    });
+    register(keys);
   };
   send(useApp.getState().wordKeys);
   useApp.subscribe((st) => send(st.wordKeys));

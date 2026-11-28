@@ -84,7 +84,7 @@ for (const size of SIZES) {
       let actionsVisible = true;
       const all = Array.from(body.querySelectorAll(".modal-actions")) as HTMLElement[];
       for (const actions of all) {
-        (actions.closest(".settings-section") as HTMLElement | null)?.scrollIntoView({ block: "start" });
+        (actions.closest(".set-section, .settings-detail") as HTMLElement | null)?.scrollIntoView({ block: "start" });
         const ar = actions.getBoundingClientRect();
         if (!(ar.bottom <= body.getBoundingClientRect().bottom + 1 && ar.top >= body.getBoundingClientRect().top - 1)) actionsVisible = false;
       }
@@ -102,10 +102,11 @@ for (const size of SIZES) {
   // Old entry points: links inside pages and Ctrl+K commands go to the right page, never an old pop-up.
   if (size.name === "1366x768") {
     // A section: through the search (its page opens scrolled to it).
-    const goTo = async (label: string) => {
-      await page.fill(".settings-search", label);
-      await page.locator(".settings-side .settings-result", { hasText: label }).first().click();
+    const goTo = async (_label: string) => {
+      await page.evaluate(async () => (await import("/src/lib/settingsStore.ts" as string)).openSettings("docstyle"));
+      await page.waitForTimeout(300);
     };
+    await page.evaluate("window.__name = (f) => f");
     await goTo("Document style");
     await page.waitForTimeout(400);
     for (const [link, heading] of [["Accents…", "accents"], ["Each kind's look…", "kinds"]] as const) {
@@ -119,8 +120,11 @@ for (const size of SIZES) {
         check(on === heading && (await oldModal(page)) === 0, `link “${link}” opens Settings → ${heading}, no old dialog (now: ${on})`);
       } else check(false, `link “${link}” found on the Document style page`);
     }
-    await page.keyboard.press("Escape");
-    await page.waitForTimeout(400);
+    // Esc in an editor goes back to its page; the next Esc closes the settings.
+    for (let k = 0; k < 3 && (await page.locator(".settings-window").count()); k++) {
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(300);
+    }
     check((await page.locator(".settings-window").count()) === 0 && (await oldModal(page)) === 0, "closing the settings leaves no old dialog open");
     for (const [cmd, heading] of [["Snippets (trigger", "snippets"], ["Accents: how harpoons", "accents"], ["Document style: how", "docstyle"], ["Notation settings: kinds", "kinds"]] as const) {
       await page.keyboard.press("Control+k");
@@ -139,18 +143,161 @@ for (const size of SIZES) {
   await ctx.close();
 }
 
+// ------------------------------------------------------------------ Settings: every link and button reaches its target
+// With Word simulated as connected (requests recorded, none sent) and developer tools on: on every page, each button
+// (not the on/off switches and choices, which are settings) must open or run something: another page or an editor
+// in place, a dialog, a request to Word, a message, a progress window or a changed setting. Then: search jumps to an
+// option and highlights it (also one folded under More); Reset this page asks first and puts the defaults back; an
+// editor opened in place goes back with "← Back"; every old page name opens the right place.
+{
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 860 } });
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => console.log("page error:", e.message));
+  await open(page);
+  await page.evaluate("window.__name = (f) => f");
+  const setup = () =>
+    page.evaluate(async () => {
+      const st = await import("/src/lib/store.ts" as string);
+      st.useApp.getState().setConnector({ connected: true, available: true, hostVersion: "Word (test)", methods: ["smoke", "setDeveloperTools", "listInstances"] });
+      st.useApp.getState().setPrefs({ developerTools: true });
+      const c = await import("/src/lib/connector.ts" as string);
+      const w = window as unknown as { __reqs: string[]; __hooked?: boolean };
+      w.__reqs ??= [];
+      if (!w.__hooked) {
+        w.__hooked = true;
+        c.connector.request = async (m: string) => {
+          w.__reqs.push(m);
+          throw new Error("no Word in the UI check");
+        };
+      }
+    });
+  const openAt = (p: string) => page.evaluate(async (p) => (await import("/src/lib/settingsStore.ts" as string)).openSettings(p), p);
+  /** Everything a button can change, as one string. */
+  const snapshot = () =>
+    page.evaluate(async () => {
+      const st = (await import("/src/lib/store.ts" as string)).useApp.getState();
+      const ss = (await import("/src/lib/settingsStore.ts" as string)).useSettings.getState();
+      const prog = (await import("/src/lib/progress.ts" as string)).useProgress.getState().op;
+      const plain = Object.fromEntries(Object.entries(st).filter(([, v]) => typeof v !== "function"));
+      return JSON.stringify({
+        page: ss.page,
+        open: ss.open,
+        modals: Array.from(document.querySelectorAll(".modal h2, .modal-backdrop .modal")).length,
+        reqs: (window as unknown as { __reqs: string[] }).__reqs.length,
+        prog: !!prog,
+        st: plain,
+      });
+    });
+  const SKIP = /^(Reset this page to defaults)$/;
+  const landings = ["word", "numbering", "editor", "connection", "updates", "advanced"];
+  for (const landing of landings) {
+    await setup();
+    await openAt(landing);
+    await page.waitForTimeout(500);
+    // Folded options too.
+    await page.evaluate(() => document.querySelectorAll(".settings-body details").forEach((d) => ((d as HTMLDetailsElement).open = true)));
+    const labels = await page.locator(".settings-body button:not(.toggle)").allInnerTexts();
+    const groupName = (await page.locator(".settings-head h2").textContent())?.trim();
+    for (const [i, label] of labels.entries()) {
+      if (SKIP.test(label.trim())) continue;
+      await setup();
+      await openAt(landing);
+      await page.waitForTimeout(250);
+      await page.evaluate(() => document.querySelectorAll(".settings-body details").forEach((d) => ((d as HTMLDetailsElement).open = true)));
+      const b = page.locator(".settings-body button:not(.toggle)").nth(i);
+      if ((await b.innerText()).trim() !== label.trim()) continue;
+      if (await b.isDisabled()) {
+        check(false, `Settings → ${groupName}: “${label.trim()}” is disabled with Word connected`);
+        continue;
+      }
+      const before = await snapshot();
+      await b.click();
+      await page.waitForTimeout(700);
+      const after = await snapshot();
+      check(before !== after, `Settings → ${groupName}: “${label.trim()}” opens or runs its target`);
+      // Back to a clean state: close whatever opened (a dialog, a file picker stand-in, the progress window).
+      await page.evaluate(async () => {
+        (await import("/src/lib/progress.ts" as string)).useProgress.getState().set(null);
+      });
+      for (let k = 0; k < 3; k++) {
+        await page.keyboard.press("Escape");
+        await page.waitForTimeout(120);
+      }
+    }
+  }
+  // Search: jumps to the option and highlights it (one folded under More opens its fold).
+  for (const [q, opt] of [["delay", "doublespacems"], ["references", "references"], ["channel", "channel"]] as const) {
+    await openAt("word");
+    await page.waitForTimeout(300);
+    await page.fill(".settings-search", q);
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(600);
+    const r = await page.evaluate((opt) => {
+      const el = document.getElementById(`opt-${opt}`);
+      const body = document.querySelector(".settings-body")!.getBoundingClientRect();
+      const box = el?.getBoundingClientRect();
+      return { found: !!el, inView: !!box && box.top >= body.top && box.bottom <= body.bottom, lit: !!el?.classList.contains("set-found") };
+    }, opt);
+    check(r.found && r.inView && r.lit, `Settings search “${q}”: jumps to the option and highlights it`);
+    await page.keyboard.press("Escape");
+  }
+  // Reset this page: asks first, then puts the defaults back.
+  await openAt("editor");
+  await page.waitForTimeout(300);
+  await page.evaluate(async () => (await import("/src/lib/store.ts" as string)).useApp.getState().setPrefs({ quickStyleBar: false, doubleSpaceMs: 600 }));
+  await page.locator(".settings-body button", { hasText: "Reset this page to defaults" }).click();
+  await page.waitForTimeout(300);
+  const asked = await page.locator(".modal h2", { hasText: "Reset" }).count();
+  await page.locator(".modal button", { hasText: /^Reset$/ }).click().catch(() => undefined);
+  await page.waitForTimeout(300);
+  const restored = await page.evaluate(async () => {
+    const st = (await import("/src/lib/store.ts" as string)).useApp.getState();
+    return st.quickStyleBar === true && st.doubleSpaceMs === 300;
+  });
+  check(asked === 1 && restored, "Settings → Reset this page: asks first, then puts the page's defaults back");
+  // An editor in place: "Edit kinds…" opens it, "← Back" returns to the page.
+  await openAt("numbering");
+  await page.waitForTimeout(300);
+  await page.locator(".settings-body button", { hasText: "Edit kinds…" }).click();
+  await page.waitForTimeout(400);
+  const inDetail = (await shownSection(page)) === "kinds";
+  await page.locator(".settings-back").click();
+  await page.waitForTimeout(300);
+  check(inDetail && (await page.locator(".settings-detail").count()) === 0 && (await page.locator(".settings-head h2").textContent())?.trim() === "Notation", "Settings → an editor in place opens from its section and “← Back” returns to the page");
+  // Every old page name opens the right place.
+  const OLD: [string, string, string][] = [["word", "Appearance", "look"], ["docstyle", "Appearance", "docstyle"], ["accents", "Appearance", "accents"], ["kinds", "Notation", "kinds"], ["numbering", "Notation", "numbers"], ["symbollist", "Notation", "symbollist"], ["snippets", "Editing", "snippets"], ["palette", "Editing", "palette"], ["editor", "Editing", "typing"], ["recognition", "Editing", "recognition"], ["connection", "Word", "connection"], ["wordKeys", "Word", "wordkeys"], ["backups", "Backups and updates", "backups"], ["updates", "Backups and updates", "updates"], ["advanced", "Developer tools", "devtools"], ["benchmark", "Developer tools", "benchmark"]];
+  for (const [old, group, where] of OLD) {
+    await openAt(old);
+    await page.waitForTimeout(450);
+    const on = (await page.locator(".settings-side button.on").textContent().catch(() => ""))?.trim();
+    // An editor in place is shown; a section is in view (a short page cannot bring a low section to the top).
+    const shown = await page.evaluate((where) => {
+      const detail = document.querySelector(".settings-detail") as HTMLElement | null;
+      if (detail) return detail.dataset.detail === where ? where : `editor ${detail.dataset.detail}`;
+      const el = document.getElementById(`sec-${where}`);
+      const body = document.querySelector(".settings-body")?.getBoundingClientRect();
+      const box = el?.getBoundingClientRect();
+      return el && body && box && box.top >= body.top - 2 && box.top < body.bottom - 60 ? where : `${where} not in view`;
+    }, where);
+    check(on === group && shown === where, `Settings: the old page “${old}” opens ${group} → ${where} (now: ${on} → ${shown})`);
+  }
+  await ctx.close();
+}
+
 /** The settings section scrolled into view at the top of its page (its id), or null without settings. */
 async function shownSection(page: Page): Promise<string | null> {
   return page.evaluate(() => {
     const body = document.querySelector(".settings-body");
     if (!body) return null;
+    const detail = body.querySelector(".settings-detail") as HTMLElement | null;
+    if (detail) return detail.dataset.detail ?? null;
     const top = body.getBoundingClientRect().top;
     let best: HTMLElement | null = null;
-    for (const sec of Array.from(body.querySelectorAll(".settings-section")) as HTMLElement[]) {
+    for (const sec of Array.from(body.querySelectorAll(".set-section")) as HTMLElement[]) {
       const d = sec.getBoundingClientRect().top - top;
       if (d <= 150 && (!best || d > best.getBoundingClientRect().top - top)) best = sec;
     }
-    return best ? best.id.replace("settings-sec-", "") : null;
+    return best ? best.id.replace("sec-", "") : null;
   });
 }
 

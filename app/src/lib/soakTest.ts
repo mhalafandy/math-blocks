@@ -278,6 +278,8 @@ export async function soakTestCommand() {
   const answer = await askText("Soak test (about 30 minutes, on its own two documents)", fresh, "Seed: the same seed repeats the same run exactly", "Run");
   if (answer === null) return;
   const seed = Number(answer) || Number(fresh);
+  // The run shows in front (the settings close).
+  (await import("./settingsStore")).useSettings.getState().set({ open: false });
   const { withProgress } = await import("./progress");
   const r = await withProgress("Soak test (1000 operations)", { total: 1000 }, (p) =>
     runSoak({

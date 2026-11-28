@@ -8,9 +8,11 @@ import { create } from "zustand";
 
 export type SettingsPage = "word" | "docstyle" | "kinds" | "accents" | "numbering" | "snippets" | "palette" | "editor" | "connection" | "wordKeys" | "backups" | "updates" | "recognition" | "benchmark" | "symbollist" | "advanced";
 
-export const useSettings = create<{ open: boolean; page: SettingsPage; set: (s: Partial<{ open: boolean; page: SettingsPage }>) => void }>((set) => ({
+/** `focus`: an option to scroll to and highlight (a search result), e.g. "look". */
+export const useSettings = create<{ open: boolean; page: SettingsPage; focus: string | null; set: (s: Partial<{ open: boolean; page: SettingsPage; focus: string | null }>) => void }>((set) => ({
   open: false,
   page: "word",
+  focus: null,
   set: (s) => set(s),
 }));
 

@@ -108,30 +108,70 @@ fn register_one(app: &AppHandle, name: &str, keys: &str) -> Result<(), String> {
         .map_err(|e| format!("{label}: {keys} could not be registered ({e})"))
 }
 
-/// At start: the default set (the app sends the one from Settings once it runs).
-pub fn register(app: &AppHandle) {
-    restore_layout_after_stop();
-    for (name, keys) in DEFAULTS {
-        if let Err(e) = register_one(app, name, keys) {
-            eprintln!("[shortcuts] {e}");
-        }
-    }
+/// The shortcuts this process holds: name → (keys, shortcut). The one place that knows what is registered.
+static HELD: std::sync::Mutex<Vec<(String, String, Shortcut)>> = std::sync::Mutex::new(Vec::new());
+
+/// Why a shortcut could not be registered, for the app (it shows which key and, when another program holds it,
+/// offers Retry). `taken` is true when Windows says the keys are already in use by another program.
+#[derive(serde::Serialize, Clone)]
+pub struct ShortcutFailure {
+    name: String,
+    keys: String,
+    taken: bool,
+    detail: String,
 }
 
-/// The set from Settings: every earlier shortcut released, these registered. Returns the ones that failed.
+/// The set from Settings, registered by this process only: the same set again changes nothing; otherwise each
+/// shortcut no longer wanted is released and each new one registered. Returns the ones that failed.
 #[tauri::command]
-pub fn set_word_shortcuts(app: AppHandle, shortcuts: Vec<(String, String)>) -> Vec<String> {
-    let _ = app.global_shortcut().unregister_all();
-    let mut failed = Vec::new();
-    for (name, keys) in shortcuts {
-        if keys.trim().is_empty() {
-            continue; // switched off
+pub fn set_word_shortcuts(app: AppHandle, shortcuts: Vec<(String, String)>) -> Vec<ShortcutFailure> {
+    let wanted: Vec<(String, String)> = shortcuts.into_iter().filter(|(_, k)| !k.trim().is_empty()).collect();
+    let Ok(mut held) = HELD.lock() else { return Vec::new() };
+    if held.len() == wanted.len() && held.iter().all(|(n, k, _)| wanted.iter().any(|(wn, wk)| wn == n && wk == k)) {
+        return Vec::new(); // already registered exactly so
+    }
+    // Release the ones that go or change (each on its own: one failure does not leave the others held).
+    let gs = app.global_shortcut();
+    held.retain(|(n, k, s)| {
+        let keep = wanted.iter().any(|(wn, wk)| wn == n && wk == k);
+        if !keep {
+            if let Err(e) = gs.unregister(*s) {
+                eprintln!("[shortcuts] releasing {k} ({n}): {e}");
+            }
         }
-        if let Err(e) = register_one(&app, &name, &keys) {
-            failed.push(e);
+        keep
+    });
+    let mut failed = Vec::new();
+    for (name, keys) in wanted {
+        if held.iter().any(|(n, k, _)| *n == name && *k == keys) {
+            continue;
+        }
+        let Some(shortcut) = parse(&keys) else {
+            failed.push(ShortcutFailure { name, keys: keys.clone(), taken: false, detail: format!("\"{keys}\" is not a Ctrl+Alt + key shortcut") });
+            continue;
+        };
+        let mut result = register_one(&app, &name, &keys);
+        if result.is_err() {
+            // Held by this process from before (a registration Windows kept): released once, then registered again.
+            let _ = gs.unregister(shortcut);
+            result = register_one(&app, &name, &keys);
+        }
+        match result {
+            Ok(()) => held.push((name, keys, shortcut)),
+            Err(e) => {
+                let taken = e.contains("already registered");
+                eprintln!("[shortcuts] {e}");
+                failed.push(ShortcutFailure { name, keys, taken, detail: e });
+            }
         }
     }
     failed
+}
+
+/// Self-test: the shortcuts this process holds (name, keys), each once.
+#[tauri::command]
+pub fn held_word_shortcuts() -> Vec<(String, String)> {
+    HELD.lock().map(|h| h.iter().map(|(n, k, _)| (n.clone(), k.clone())).collect()).unwrap_or_default()
 }
 
 /// One shortcut pressed during the probe.
