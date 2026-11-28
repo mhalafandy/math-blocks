@@ -4,7 +4,7 @@ Updated at the end of every round. Public repository: generic content only. Earl
 
 ## Latest round — 0.1.179 (fixes for stable + Settings redesign)
 
-**Stable: 0.1.175.** **Test channel:** 0.1.179 — CI result below once checked. **Gate unchanged:** core self-test `RESULT: PASS`, the 4 manual checks, then Promote.
+**Stable: 0.1.175.** **Test channel:** 0.1.179 — CI passed (incl. Windows build and the new Settings link/button checks). **Gate unchanged:** core self-test `RESULT: PASS`, the 4 manual checks, then Promote.
 
 **1. Word shortcuts "could not be registered" at every start (all six):**
 - Cause: the shell registered the six defaults at start, then the app's set replaced them with `unregister_all()`, whose result was ignored. That call forgets every shortcut before Windows has released them and stops at the first failure, so Windows kept all six and every new registration was refused "already registered".
