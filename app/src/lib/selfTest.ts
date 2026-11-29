@@ -1420,6 +1420,7 @@ async function runWordSelfTestSections(o: { full?: boolean }): Promise<string | 
       check("an equation left in the editor comes back after a restart (the draft is saved as you type)", null, "built in since the library: the editor's content is saved every few seconds and restored at start-up");
     });
 
+
     section = "Undo integrity: every operation is one Ctrl+Z, and Ctrl+Y redoes it";
     await step("undo integrity", async () => {
       const { interchangeDocx } = await import("./interchangeFixture");
@@ -2084,6 +2085,30 @@ async function runWordSelfTestSections(o: { full?: boolean }): Promise<string | 
       check("Repair restores a numbered equation paragraph's lost style / tab stops", !!rep3 && rep3.styled >= 1 && (l1.tabs as string[]).length >= 2, `styled ${rep3?.styled}; before [${l0.tabs}] number at ${Number(l0.numberEnd).toFixed(1)}, after ${l1.style} [${l1.tabs}]`);
       check("after Repair the number ends at the right margin again", Math.abs(Number(l1.numberEnd) - Number(l1.textRight)) < 3, `number ends at ${Number(l1.numberEnd).toFixed(1)} pt, right margin ${Number(l1.textRight).toFixed(1)} pt`);
       await smoke("save", { file: "repair test.docx" });
+    });
+
+
+    section = "Convert LaTeX: interchange convention document";
+    await step("two markers in a row", async () => {
+      if (!addinSupports("checkFields")) return check("two markers in a row (the Word add-in is older than this build)", null, "update the add-in");
+      const { interchangeDocx } = await import("./interchangeFixture");
+      const { toBase64 } = await import("./render");
+      const { convertLatexDocument } = await import("./latexInterchangeRun");
+      // A section marker right after a chapter marker: each hidden on its own, the text after them shown.
+      const paras = [
+        { style: "Heading 1", text: "Statics" },
+        { style: "Normal", text: "\\mbnumbering{5}" },
+        { style: "Normal", text: "\\mbnumbering{5.1}" },
+        { style: "Normal", text: "Text after two markers." },
+      ];
+      await smoke("openDocx", { file: "two markers test.docx", base64: toBase64(interchangeDocx(paras)) });
+      await convertLatexDocument({ yes: true });
+      const f = (await connector.request("checkFields", {}, SLOW)) as { markers: { kind: string; code: string; hidden: boolean }[] };
+      const states = f.markers.map((m) => `${m.code}:${m.hidden ? "hidden" : "shown"}`);
+      check("Convert LaTeX: two \\mbnumbering in a row became two hidden markers", f.markers.length === 2 && f.markers.every((m) => m.hidden), states.join(", ") || "none");
+      const cd = await import("./checkDocumentRun");
+      const problems = (await cd.runCheck()).problems.map((p) => p.message);
+      check("…and Check document finds nothing to repair", problems.length === 0, problems.join(" | ") || "none");
     });
 
     // ------------------------------------------------------------ save

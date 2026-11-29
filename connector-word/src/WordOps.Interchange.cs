@@ -360,7 +360,8 @@ namespace MathBlocks.WordConnector
                     bool appendix = Rpc.GetBool(item, "appendix");
                     r.Text = "";
                     InsertInline(doc, doc.Range(start, start), NumberFields.Package(MarkerRuns(chapter, section, appendix, true)));
-                    doc.Range(start, start).Paragraphs[1].Range.Font.Hidden = 1;
+                    // Its own paragraph: after a marker already hidden, Word's paragraph is both joined.
+                    OwnParagraph(doc.Range(start, start)).Font.Hidden = 1;
                     return null;
                 }
                 case "define":
