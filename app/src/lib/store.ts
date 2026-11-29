@@ -76,6 +76,8 @@ interface Prefs {
   docSuggestions: boolean;
   /** The floating bar over a selection or a kind (bold, accents, Make → kind, Plain, Style…); off, the same actions are in the right-click menu. */
   quickStyleBar: boolean;
+  /** The visual editor drawn as Word gets it (the picture renderer, MathLive typing underneath), or MathLive's own drawing. */
+  editorLook: "picture" | "mathlive";
   /** Topic tab shown under the top palette; null = collapsed. */
   paletteTab: string | null;
   numberStyle: NumberStyle;
@@ -206,6 +208,7 @@ const DEFAULT_PREFS: Prefs = {
   paletteHints: [],
   docSuggestions: true,
   quickStyleBar: true,
+  editorLook: "picture",
   paletteTab: "tab-spacecraft",
   numberStyle: { open: "(", close: ")", chapter: false },
   look: "classic",

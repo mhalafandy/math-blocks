@@ -294,6 +294,9 @@ function EditingPage({ go }: { go: (p: SettingsPage) => void }) {
           </Row>
         }
       >
+        <Row id="editorlook" label="Editor looks like Word" hint="The editor draws the equation exactly as Word gets it (document style, fonts, accents, limits and spacing). Off: MathLive's own drawing, with TeX fonts.">
+          <Toggle label="Editor looks like Word" checked={s.editorLook !== "mathlive"} onChange={(on) => s.setPrefs({ editorLook: on ? "picture" : "mathlive" })} />
+        </Row>
         <Row id="stylebar" label="Style bar over a selection" hint="Bold, italic/upright, accents, Make → kind, Plain, Style… over a selection or a kind. Off, the same actions are in the right-click menu.">
           <Toggle label="Style bar over a selection" checked={s.quickStyleBar} onChange={(on) => s.setPrefs({ quickStyleBar: on })} />
         </Row>

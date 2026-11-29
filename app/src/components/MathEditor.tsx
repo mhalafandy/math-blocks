@@ -21,6 +21,7 @@ import { makeKindLatex, plainLatex } from "../lib/kindStyles";
 export { restoreEditorFocus } from "../lib/editorFocus";
 import { multlineFromEditor, multlineToEditor } from "../lib/multiline";
 import { useApp } from "../lib/store";
+import { attachPictureLook, pictureCaretElement, PICTURE_LOOK_CSS, type PictureLook } from "./pictureLookView";
 import { activeNotation, useActiveNotation } from "../lib/docStyle";
 
 // Fonts are served locally (copied by scripts/copy-mathlive-assets.mjs): no internet needed.
@@ -28,6 +29,25 @@ MathfieldElement.fontsDirectory = "/mathlive/fonts";
 MathfieldElement.soundsDirectory = null;
 
 let activeField: MathfieldElement | null = null;
+/** Draws the open equation in the picture look again (style, accents or size changed); set while the editor is open. */
+let redrawPicture: (() => void) | null = null;
+
+/** The equation as the editor shows it in the picture look: the Word picture's renderer, style and accents, in the text colour. */
+async function editorPicture(mf: MathfieldElement) {
+  const st = useApp.getState();
+  if (st.editorLook === "mathlive") return null;
+  const latex = fromMathLive(mf.value);
+  if (!latex.trim()) return null;
+  const [{ renderSvg }, render, ds] = await Promise.all([import("@mathblocks/math-render"), import("../lib/render"), import("../lib/docStyle")]);
+  const fonts = await render.loadFonts();
+  const sizePt = st.equationSizePt || 12;
+  try {
+    return { r: renderSvg(parseLatex(latex).root, { fonts, style: { ...render.classicStyle(), color: "currentColor" }, display: st.display, sizePt, mathStyle: ds.activeStyle() }), sizePt };
+  } catch {
+    // Not drawable: MathLive's own look for it.
+    return null;
+  }
+}
 
 /** The selection's side work (quick-style bar, suggestions, block session, caret in view), once per frame after the paint. */
 let selectionWorkQueued = false;
@@ -201,7 +221,7 @@ function selectPlaceholderAt(mf: MathfieldElement, x: number, y: number) {
  */
 export function revealCaret(mf: MathfieldElement) {
   const reveal = () => {
-    const c = mf.shadowRoot?.querySelector(".ML__caret, .ML__text-caret, .ML__selection") as HTMLElement | null;
+    const c = pictureCaretElement() ?? (mf.shadowRoot?.querySelector(".ML__caret, .ML__text-caret, .ML__selection") as HTMLElement | null);
     c?.scrollIntoView({ block: "nearest", inline: "nearest" });
   };
   // Next frame, and again once a large equation (a big matrix) has finished laying out.
@@ -223,7 +243,7 @@ export function fitZoom(current: number, scroller: HTMLElement | null): number {
 
 /** Where the caret is on screen (for small popups next to it). */
 function caretRect(mf: MathfieldElement): { left: number; top: number; bottom: number } {
-  const c = mf.shadowRoot?.querySelector(".ML__caret, .ML__text-caret, .ML__selection") as HTMLElement | null;
+  const c = pictureCaretElement() ?? (mf.shadowRoot?.querySelector(".ML__caret, .ML__text-caret, .ML__selection") as HTMLElement | null);
   const r = (c ?? mf).getBoundingClientRect();
   return { left: r.left, top: r.top, bottom: r.bottom };
 }
@@ -689,6 +709,7 @@ export function MathEditor() {
         }
       }
       queueVisualLatex(fromMathLive(mf.value));
+      redrawPicture?.();
     });
     mf.addEventListener("pointerdown", () => setLastEditor("visual"));
     mf.addEventListener("focusout", () => saveEditorCaret(mf));
@@ -738,7 +759,7 @@ export function MathEditor() {
     host.current?.addEventListener("drop", onDrop, true);
     try {
       const style = document.createElement("style");
-      style.textContent = kindHintCss() + EDITOR_ACCENT_CSS;
+      style.textContent = kindHintCss() + EDITOR_ACCENT_CSS + PICTURE_LOOK_CSS;
       kindTooltip(mf);
       mf.shadowRoot?.appendChild(style);
     } catch {
@@ -753,6 +774,21 @@ export function MathEditor() {
     }
     field.current = mf;
     activeField = mf;
+    // The editor drawn as Word gets it (Settings → Editor → "Editor looks like Word").
+    let look: PictureLook | null = host.current ? attachPictureLook(mf, host.current, () => setLastEditor("visual")) : null;
+    let drawSeq = 0;
+    const redraw = () => {
+      const seq = ++drawSeq;
+      // A timer, not the next frame: drawing does not wait for a paint (a hidden window still updates).
+      setTimeout(() => {
+        void editorPicture(mf).then((p) => {
+          if (seq !== drawSeq || !look) return;
+          look.show(p?.r ?? null, p?.sizePt ?? 12);
+        });
+      }, 0);
+    };
+    redrawPicture = redraw;
+    redraw();
     // Ready to type on launch (and in the floating editor when it opens).
     requestAnimationFrame(() => {
       if (!document.querySelector(".modal-backdrop") && (document.activeElement === document.body || !document.activeElement)) mf.focus();
@@ -762,6 +798,9 @@ export function MathEditor() {
       hostEl?.removeEventListener("contextmenu", onMenu, true);
       hostEl?.removeEventListener("dragover", onDragOver, true);
       hostEl?.removeEventListener("drop", onDrop, true);
+      look?.dispose();
+      look = null;
+      if (redrawPicture === redraw) redrawPicture = null;
       mf.remove();
       if (activeField === mf) activeField = null;
     };
@@ -793,7 +832,19 @@ export function MathEditor() {
   useEffect(() => {
     const mf = field.current;
     if (mf && source !== "visual" && fromMathLive(mf.value) !== latex) mf.setValue(toMathLive(latex), { silenceNotifications: true });
+    redrawPicture?.();
   }, [latex, source]);
+
+  // The picture look follows the document style, the accent rules, display/inline, the size and the setting.
+  const editorLook = useApp((s) => s.editorLook);
+  const docStyle = useApp((s) => s.docStyle);
+  const accentRules = useApp((s) => s.accentRules);
+  const display = useApp((s) => s.display);
+  const sizePt = useApp((s) => s.equationSizePt);
+  const notation = useApp((s) => s.notationProfile);
+  useEffect(() => {
+    redrawPicture?.();
+  }, [editorLook, docStyle, accentRules, display, sizePt, notation]);
 
   return (
     <div className="math-editor">

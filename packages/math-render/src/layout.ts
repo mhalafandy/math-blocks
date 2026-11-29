@@ -12,10 +12,29 @@ import { boldGreek } from "./embolden";
 // ------------------------------------------------------------------ boxes
 
 export type Item =
-  | { k: "g"; g: GlyphInfo; x: number; y: number; s: number; sx?: number; sy?: number; color?: string; slant?: number; thin?: number }
-  | { k: "r"; x: number; y: number; w: number; h: number; color?: string }
+  | ({ k: "g"; g: GlyphInfo; x: number; y: number; s: number; sx?: number; sy?: number; color?: string; slant?: number; thin?: number } & Leaf)
+  | ({ k: "r"; x: number; y: number; w: number; h: number; color?: string } & Leaf)
   /** A filled shape drawn by the engine (accents), in em, y up, relative to (x, y). */
-  | { k: "p"; x: number; y: number; pts: [number, number][]; color?: string };
+  | ({ k: "p"; x: number; y: number; pts: [number, number][]; color?: string } & Leaf);
+
+/**
+ * The character a letter, symbol, big operator, delimiter or placeholder stands for, on the first item of its
+ * box (not drawn): the editor maps its caret and clicks onto the picture with it. `lw`, `lh`, `ld`: the
+ * character's box (width, height, depth in em), from the item's (x, y).
+ */
+export interface Leaf {
+  lx?: number;
+  ch?: string;
+  lw?: number;
+  lh?: number;
+  ld?: number;
+}
+
+function leaf(b: Box, ch: string): Box {
+  const first = b.items[0];
+  if (first && first.ch === undefined) b.items[0] = { ...first, ch, lx: -first.x, lw: b.w, lh: b.h - first.y, ld: b.d + first.y };
+  return b;
+}
 
 export interface Box {
   w: number;
@@ -273,6 +292,10 @@ function placeholderBox(c: Ctx): Box {
 }
 
 function charBox(ch: string, face: FaceName, c: Ctx, variant?: MathVariant): Box {
+  return leaf(charBoxOf(ch, face, c, variant), ch);
+}
+
+function charBoxOf(ch: string, face: FaceName, c: Ctx, variant?: MathVariant): Box {
   if (ch === PLACEHOLDER) return placeholderBox(c);
   const r = resolveGlyph(ch, face, c.fonts, c.st, variant);
   c.used?.add(r.source);
@@ -602,7 +625,7 @@ function nary(op: string, sub: Row | undefined, sup: Row | undefined, limits: "a
     if (big) g = big;
   }
   const a = axis(c);
-  const opBox = glyphBox(g, size);
+  const opBox = leaf(glyphBox(g, size), op);
   const dy = a - ((g.h - g.d) / 2) * size;
   const centred: Box = { ...opBox, h: opBox.h + dy, d: opBox.d - dy, items: shift(opBox.items, 0, dy) };
   const under = limits === "limits" || (limits === "auto" && !integral && c.display);
@@ -653,6 +676,10 @@ function pileAxis(c: Ctx): number {
 
 /** A delimiter at least `size` tall (em, already scaled), centred on the axis (or on `centreAt`). */
 export function delimiter(ch: string, size: number, c: Ctx, centreAt?: number): Box {
+  return ch ? leaf(delimiterOf(ch, size, c, centreAt), ch) : empty(0.12 * c.s);
+}
+
+function delimiterOf(ch: string, size: number, c: Ctx, centreAt?: number): Box {
   if (!ch) return empty(0.12 * c.s);
   const a = centreAt ?? axis(c);
   const centre = (b: Box, g: GlyphInfo, sy = 1): Box => {

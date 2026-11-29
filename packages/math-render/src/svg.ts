@@ -53,6 +53,18 @@ export interface RenderResult {
   box: Box;
   /** Fonts the drawing used ("math" = the STIX fallback, "extra" = MT Extra). */
   sources: GlyphSource[];
+  /** Each character's box in SVG units (y down), in drawing order: the editor maps its caret and clicks with it. */
+  leaves: PictureLeaf[];
+}
+
+export interface PictureLeaf {
+  ch: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Baseline (SVG units, y down). */
+  base: number;
 }
 
 const U = 1000; // SVG units per em
@@ -178,7 +190,12 @@ export function renderSvg(root: Row, o: RenderOptions): RenderResult {
     if (!byColor.has(k)) byColor.set(k, []);
     byColor.get(k)!.push(el);
   };
+  const leaves: PictureLeaf[] = [];
   for (const it of box.items) {
+    if (it.ch !== undefined) {
+      const lh = it.lh ?? 0;
+      leaves.push({ ch: it.ch, x: (it.x + (it.lx ?? 0) + m) * U, y: (h - it.y - lh) * U, w: (it.lw ?? 0) * U, h: (lh + (it.ld ?? 0)) * U, base: (h - it.y) * U });
+    }
     if (it.k === "p") {
       const cmds: PathCmd[] = it.pts.map(([px, py], i) => ({ type: i ? "L" : "M", x: (it.x + px + m) * U, y: (h - it.y - py) * U }));
       cmds.push({ type: "Z" });
@@ -215,5 +232,5 @@ export function renderSvg(root: Row, o: RenderOptions): RenderResult {
     `<svg xmlns="http://www.w3.org/2000/svg" width="${f(w * sizePt)}pt" height="${f((h + d) * sizePt)}pt" viewBox="0 0 ${f(w * U)} ${f((h + d) * U)}">` +
     paths.join("") +
     `</svg>`;
-  return { svg, ops, viewW: w * U, viewH: (h + d) * U, widthPt: w * sizePt, heightPt: (h + d) * sizePt, depthPt: d * sizePt, box, sources: [...used] };
+  return { svg, ops, viewW: w * U, viewH: (h + d) * U, widthPt: w * sizePt, heightPt: (h + d) * sizePt, depthPt: d * sizePt, box, sources: [...used], leaves };
 }

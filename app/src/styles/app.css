@@ -664,6 +664,12 @@ html.panel-window, html.panel-window body, html.panel-window #root { height: 100
 /* The empty editor's placeholder: plain grey text inside the field (no selection look), gone on the first keystroke. */
 .math-editor { position: relative; }
 .math-editor-host { display: contents; }
+/* The editor drawn as Word gets it (components/pictureLookView.ts): the picture over the invisible MathLive field. */
+.picture-look { position: absolute; display: none; color: var(--text); cursor: text; z-index: 1; }
+.picture-look-art, .picture-look-art svg { position: absolute; inset: 0; display: block; overflow: visible; }
+.picture-look-sel { position: absolute; display: none; background: var(--accent-soft); border-radius: 2px; }
+.picture-look-caret { position: absolute; display: none; width: 2px; background: var(--accent); animation: picture-caret-blink 1.06s steps(1) infinite; pointer-events: none; }
+@keyframes picture-caret-blink { 50% { opacity: 0; } }
 .math-editor-placeholder {
   /* It starts just right of the caret, which sits in the middle of the empty field. */
   position: absolute; inset: 3px 20px 3px calc(50% + 10px); display: flex; align-items: center; justify-content: flex-start; pointer-events: none;

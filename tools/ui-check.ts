@@ -907,6 +907,80 @@ const BIG = {
   }
   await ctx.close();
 }
+// ------------------------------------------------------------------ the editor looks like the Word picture
+// The visual editor draws the equation with the picture renderer: for generic equations (operators with limits,
+// arrows over adjacent letters, spacing around binary operators), display and inline, every glyph, rule and
+// accent in the editor sits where the Preview pane's picture has it (em, relative to the first one).
+{
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => console.log("page error:", e.message));
+  await open(page);
+  await page.getByRole("tab", { name: "Preview" }).click().catch(() => undefined);
+  const EQUATIONS = [
+    "\\vec{\\mathbf{A}}_1 = \\int_{V} \\left( x^2 \\vec{\\mathbf{1}} - \\vec{\\mathbf{u}}\\,\\vec{\\mathbf{u}} \\right) dV",
+    "\\sum_{i=1}^{n} a_i + \\prod_{k=0}^{m} b_k = \\int_{0}^{\\infty} f(x)\\,dx",
+    "\\oint_{C} \\vec{F}\\cdot d\\vec{r} + \\lim_{t \\to 0} g(t)",
+    "\\vec{\\mathbf{a}}\\vec{\\mathbf{b}} + \\overrightarrow{AB} + \\hat{x}_2 \\dot{q}^2",
+    "a - b + c \\times d = -e \\pm f",
+  ];
+  for (const display of [true, false]) {
+    for (const l of EQUATIONS) {
+      const r = await page.evaluate(
+        async ({ l, display }) => {
+          const m = await import("/src/lib/store.ts" as string);
+          m.useApp.getState().setDisplay(display);
+          m.useApp.getState().setLatex(l, "external");
+          await new Promise((res) => setTimeout(res, 700));
+          /** Each drawn piece: its origin (translate / matrix, or the first point of an accent path, or a rect) and its outline size. */
+          const pieces = (root: Element | null) => {
+            if (!root) return null;
+            const out: [number, number, number][] = [];
+            for (const el of root.querySelectorAll("path, rect")) {
+              if (el.tagName === "rect") {
+                out.push([Number(el.getAttribute("x")), Number(el.getAttribute("y")), Number(el.getAttribute("width"))]);
+                continue;
+              }
+              const t = el.getAttribute("transform") ?? "";
+              const d = el.getAttribute("d") ?? "";
+              // Outline size as its number of commands (accent paths carry absolute coordinates, so their text differs).
+              const n = d.replace(/[^MLQCZ]/g, "").length;
+              const mt = /matrix\(([^)]*)\)/.exec(t);
+              const tr = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(t);
+              if (mt) {
+                const v = mt[1]!.trim().split(/[ ,]+/).map(Number);
+                out.push([v[4]!, v[5]!, n]);
+              } else if (tr) out.push([Number(tr[1]), Number(tr[2]), n]);
+              else {
+                const p = /M([-\d.]+) ([-\d.]+)/.exec(d);
+                out.push([Number(p?.[1]), Number(p?.[2]), n]);
+              }
+            }
+            const [x0, y0] = out[0] ?? [0, 0];
+            return out.map(([x, y, n]) => [x - x0, y - y0, n]);
+          };
+          const editor = pieces(document.querySelector(".picture-look-art svg"));
+          const picture = pieces(document.querySelector(".preview-eq svg"));
+          const look = document.querySelector("math-field")?.getAttribute("data-look");
+          return { editor, picture, look };
+        },
+        { l, display },
+      );
+      let same = !!r.editor && !!r.picture && r.editor.length === r.picture.length;
+      let worst = 0;
+      if (same)
+        r.editor!.forEach((e, i) => {
+          const p = r.picture![i]!;
+          worst = Math.max(worst, Math.abs(e[0]! - p[0]!), Math.abs(e[1]! - p[1]!));
+          if (e[2] !== p[2]) same = false;
+        });
+      check(r.look === "picture" && same && worst <= 1, `editor = Word picture (${display ? "display" : "inline"}) ${l}: ${r.editor?.length ?? 0} vs ${r.picture?.length ?? 0} pieces, largest offset ${(worst / 1000).toFixed(3)} em`);
+    }
+  }
+  await page.evaluate(async () => (await import("/src/lib/store.ts" as string)).useApp.getState().setDisplay(true));
+  await page.screenshot({ path: `${out}/editor-picture-look.png`, clip: { x: 0, y: 0, width: 1366, height: 420 } });
+  await ctx.close();
+}
 await browser.close();
 if (failures.length) {
   console.log(`\n${failures.length} failure(s):\n  ${failures.join("\n  ")}`);
