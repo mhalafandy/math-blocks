@@ -10,13 +10,17 @@ Updated at the end of every round. Public repository: generic content only. Earl
 
 **Checked on the owner's PC since:**
 - A real Ctrl+Alt+J press in Word works (owner).
-- An injected hotkey (a spare Ctrl+Alt+Y, sent as the probe sends keys) fires with Word 16.0.20625 in front: a fresh Word instance and the owner's open Word (with permission). So Word does not drop simulated keys; the cause is not found yet.
+- An injected hotkey (a spare Ctrl+Alt+Y, sent as the probe sends keys) fires with Word 16.0.20625 in front: a fresh Word instance and the owner's open Word (with permission). So Word does not drop simulated keys (cause: a Ctrl key held down outside the test, found by the 0.1.183 probe, below).
 
 **Changed: the probe** waits up to 1.5 s per key (was a fixed 300 ms) and reports, per key, the time it took or why it may not have fired: key events Windows refused, modifiers already down.
 
 **0.1.183 core self-test on the owner's PC: `RESULT: PASS`**: 339 checks, 0 failed (18:23 run). Two earlier runs that day failed only in the shortcut probe (12, then 4). Every key that missed had Ctrl already held down before the test pressed anything (in the second run it was released partway through). So the 0.1.182 failures came from a Ctrl key held down outside the test, not from Word or the shortcuts. Open (not urgent): the probe could release modifiers already down before pressing, or report them as information.
 
 **Gate met:** the owner's 4 manual checks passed; Promote run 46280188827 succeeded and the stable manifest shows 0.1.183.
+
+**Open for the next round (none blocking; the owner picks):**
+- Shortcut probe: release modifiers already down before pressing (`probe_blocking` in `app/src-tauri/src/shortcuts.rs`), so a stuck Ctrl cannot fail the gate.
+- Convert LaTeX: a new `\mbnumbering` marker right after an existing marker still hides Word's joined paragraph (`WriteInterchangeItem`, case "marker"); harmless today (both parts are markers), untested.
 
 **Local tools:** GitHub CLI 2.106.0 installed and signed in (`C:\Program Files\GitHub CLI\gh.exe`), so Promote and CI checks can run from here.
 
