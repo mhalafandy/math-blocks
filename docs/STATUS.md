@@ -15,6 +15,8 @@ Updated at the end of every round. Public repository: generic content only. Earl
 
 **Owner's PC:** update to 0.1.182 (Test channel), core self-test with a new blank document; if `RESULT: PASS`, the 4 manual checks, then Promote.
 
+**0.1.182 core self-test on the owner's PC: `RESULT: FAIL`**: 339 checks, 306 passed, 12 failed. The second-run check now passes (0 items to convert, the 6 deliberate issues). New since 0.1.181: Word updated 16.0.19628 → 16.0.20625, and all 6 Word shortcuts (Ctrl+Alt+J ; ' [ , /) do not fire in the probe, with the current and the Arabic (101) layout, although they are registered ("all registered by this process" passes). Shortcut code unchanged since 0.1.181. Open: does a real key press work in Word?
+
 **Local build (owner's PC):** pnpm 10.28.0 via `npx`; .NET SDK 10.0.404 (connector tests need `DOTNET_ROLL_FORWARD=Major`); `tauri build --no-bundle` builds the full app. Code lookups: graphify code graph in `graphify-out/` (local only, git-excluded).
 
 **Rule:** anything new written into Word gets a guard fixture first (`docs/DEVELOPMENT.md` §4); working style: `CLAUDE.md`.
