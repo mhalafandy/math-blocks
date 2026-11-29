@@ -14,7 +14,9 @@ Updated at the end of every round. Public repository: generic content only. Earl
 
 **Changed: the probe** waits up to 1.5 s per key (was a fixed 300 ms) and reports, per key, the time it took or why it may not have fired: key events Windows refused, modifiers already down.
 
-**Owner's PC:** update to 0.1.183 (Test channel), core self-test with a new blank document. If the shortcuts still fail, the report says why; if `RESULT: PASS`, the 4 manual checks, then Promote.
+**0.1.183 core self-test on the owner's PC: `RESULT: PASS`**: 339 checks, 0 failed (18:23 run). Two earlier runs that day failed only in the shortcut probe (12, then 4). Every key that missed had Ctrl already held down before the test pressed anything (in the second run it was released partway through). So the 0.1.182 failures came from a Ctrl key held down outside the test, not from Word or the shortcuts. Open (not urgent): the probe could release modifiers already down before pressing, or report them as information.
+
+**Owner's PC:** the 4 manual checks (double-click edit, right-click floating editor, drag to another line and to another document), then Promote 0.1.183.
 
 **Local build (owner's PC):** pnpm 10.28.0 via `npx`; .NET SDK 10.0.404 (connector tests need `DOTNET_ROLL_FORWARD=Major`); `tauri build --no-bundle` builds the full app. Code lookups: graphify code graph in `graphify-out/` (local only, git-excluded).
 
