@@ -18,7 +18,7 @@ Updated at the end of every round. Public repository: generic content only. Earl
 
 **Gate met:** the owner's 4 manual checks passed; Promote run 46280188827 succeeded and the stable manifest shows 0.1.183.
 
-**Local tools:** GitHub CLI 2.106.0 installed and signed in (`C:Program FilesGitHub CLIgh.exe`), so Promote and CI checks can run from here.
+**Local tools:** GitHub CLI 2.106.0 installed and signed in (`C:\Program Files\GitHub CLI\gh.exe`), so Promote and CI checks can run from here.
 
 **Local build (owner's PC):** pnpm 10.28.0 via `npx`; .NET SDK 10.0.404 (connector tests need `DOTNET_ROLL_FORWARD=Major`); `tauri build --no-bundle` builds the full app. Code lookups: graphify code graph in `graphify-out/` (local only, git-excluded).
 
