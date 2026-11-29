@@ -219,6 +219,35 @@ fn scan_code(k: &str) -> Option<u16> {
         })
 }
 
+/// Left/right modifier keys the probe checks before pressing: (virtual key, name, extended key).
+const SIDE_MODIFIERS: [(u16, &str, bool); 8] = [
+    (0xA0, "Shift", false),
+    (0xA1, "Shift", false),
+    (0xA2, "Ctrl", false),
+    (0xA3, "Ctrl", true),
+    (0xA4, "Alt", false),
+    (0xA5, "Alt", true),
+    (0x5B, "Win", true),
+    (0x5C, "Win", true),
+];
+
+/// Key events that let go of modifiers already down (`down`: virtual keys from `SIDE_MODIFIERS`), as
+/// (virtual key, key up, extended). An Alt or Win let go on its own opens Word's key tips or the Start menu, so an
+/// unassigned key (0xE8) is pressed first, as Windows itself does.
+fn release_events(down: &[u16]) -> Vec<(u16, bool, bool)> {
+    let mut ev = Vec::new();
+    if down.iter().any(|vk| matches!(vk, 0xA4 | 0xA5 | 0x5B | 0x5C)) {
+        ev.push((0xE8, false, false));
+        ev.push((0xE8, true, false));
+    }
+    for vk in down {
+        if let Some((_, _, ext)) = SIDE_MODIFIERS.iter().find(|(v, _, _)| v == vk) {
+            ev.push((*vk, true, *ext));
+        }
+    }
+    ev
+}
+
 #[cfg(windows)]
 fn probe_blocking(shortcuts: Vec<(String, String)>, layout: String) -> Result<ProbeResult, String> {
     use std::{thread::sleep, time::Duration};
@@ -286,12 +315,38 @@ fn probe_blocking(shortcuts: Vec<(String, String)>, layout: String) -> Result<Pr
                 hits.push(ProbeHit { name, keys, fired: false, detail: "no physical key for it".into() });
                 continue;
             };
-            // A modifier already down (Shift, Win, or a Ctrl/Alt left pressed) makes Windows see other keys.
-            let down: Vec<&str> = [(VK_SHIFT, "Shift"), (VK_LWIN, "Win"), (VK_RWIN, "Win"), (VK_CONTROL, "Ctrl"), (VK_MENU, "Alt")]
-                .iter()
-                .filter(|(vk, _)| (GetAsyncKeyState(*vk as i32) as u16 & 0x8000) != 0)
-                .map(|(_, n)| *n)
-                .collect();
+            // A modifier already down (Shift, Win, or a Ctrl/Alt left pressed: 0.1.183 runs) makes Windows see
+            // other keys, so it is let go first and reported.
+            let is_down = |vk: u16| (GetAsyncKeyState(vk as i32) as u16 & 0x8000) != 0;
+            let down_vks: Vec<u16> = SIDE_MODIFIERS.iter().map(|(vk, _, _)| *vk).filter(|vk| is_down(*vk)).collect();
+            let mut down: Vec<&str> = Vec::new();
+            for vk in &down_vks {
+                let n = SIDE_MODIFIERS.iter().find(|(v, _, _)| v == vk).map(|(_, n, _)| *n).unwrap_or("?");
+                if !down.contains(&n) {
+                    down.push(n);
+                }
+            }
+            let mut still_down = false;
+            if !down_vks.is_empty() {
+                let rel: Vec<INPUT> = release_events(&down_vks)
+                    .into_iter()
+                    .map(|(vk, up, ext)| INPUT {
+                        r#type: INPUT_KEYBOARD,
+                        Anonymous: INPUT_0 {
+                            ki: KEYBDINPUT {
+                                wVk: vk,
+                                wScan: 0,
+                                dwFlags: (if up { KEYEVENTF_KEYUP } else { 0 }) | (if ext { KEYEVENTF_EXTENDEDKEY } else { 0 }),
+                                time: 0,
+                                dwExtraInfo: 0,
+                            },
+                        },
+                    })
+                    .collect();
+                SendInput(rel.len() as u32, rel.as_ptr(), std::mem::size_of::<INPUT>() as i32);
+                sleep(Duration::from_millis(100));
+                still_down = down_vks.iter().any(|vk| is_down(*vk));
+            }
             let mut seq = Vec::new();
             let mods: Vec<u16> = mods
                 .iter()
@@ -326,7 +381,8 @@ fn probe_blocking(shortcuts: Vec<(String, String)>, layout: String) -> Result<Pr
                 detail = format!("Windows took {sent} of {} key events (error {e})", seq.len());
             }
             if !down.is_empty() {
-                detail.push_str(&format!("; already down: {}", down.join("+")));
+                let what = if still_down { "could not be let go" } else { "let go first" };
+                detail.push_str(&format!("; already down: {} ({what})", down.join("+")));
             }
             hits.push(ProbeHit { name, keys, fired, detail });
         }
@@ -429,5 +485,16 @@ mod tests {
         assert_eq!(scan_code("J"), Some(0x24));
         assert_eq!(scan_code("["), Some(0x1A));
         assert_eq!(scan_code("0"), Some(0x0B));
+    }
+
+    #[test]
+    fn lets_go_of_modifiers_already_down() {
+        assert!(release_events(&[]).is_empty());
+        // Ctrl alone: just its key up (right Ctrl is an extended key).
+        assert_eq!(release_events(&[0xA2]), vec![(0xA2, true, false)]);
+        assert_eq!(release_events(&[0xA3]), vec![(0xA3, true, true)]);
+        // Alt or Win: an unassigned key first, so no key tips or Start menu.
+        assert_eq!(release_events(&[0xA2, 0xA4]), vec![(0xE8, false, false), (0xE8, true, false), (0xA2, true, false), (0xA4, true, false)]);
+        assert_eq!(release_events(&[0x5B])[..2], [(0xE8, false, false), (0xE8, true, false)]);
     }
 }
