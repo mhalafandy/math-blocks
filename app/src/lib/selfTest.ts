@@ -654,7 +654,7 @@ async function runWordSelfTestSections(o: { full?: boolean }): Promise<string | 
         const { invoke } = await import("@tauri-apps/api/core");
         const set = Object.entries(mine).filter(([, k]) => !!k);
         for (const [layout, label] of [["", "the current layout"], ["00000401", "Arabic (101) layout"]] as const) {
-          const r = await invoke<{ layout: string; hits: { name: string; keys: string; fired: boolean }[] }>("probe_word_shortcuts", { shortcuts: set, layout }).catch((e: unknown) => String(e));
+          const r = await invoke<{ layout: string; hits: { name: string; keys: string; fired: boolean; detail?: string }[] }>("probe_word_shortcuts", { shortcuts: set, layout }).catch((e: unknown) => String(e));
           if (typeof r === "string") {
             check(`shortcuts fire with ${label}`, null, `could not press them: ${r}`);
             continue;
@@ -664,7 +664,7 @@ async function runWordSelfTestSections(o: { full?: boolean }): Promise<string | 
             check(`shortcuts fire with ${label}`, null, `Word did not take the layout (it reports ${r.layout})`);
             continue;
           }
-          for (const h of r.hits) check(`${h.keys} fires with ${label} (${WORD_KEY_LABELS[h.name as keyof typeof WORD_KEY_LABELS] ?? h.name})`, h.fired, h.fired ? `fired (layout ${r.layout})` : `did not fire (layout ${r.layout})`);
+          for (const h of r.hits) check(`${h.keys} fires with ${label} (${WORD_KEY_LABELS[h.name as keyof typeof WORD_KEY_LABELS] ?? h.name})`, h.fired, `${h.fired ? "fired" : "did not fire"} (layout ${r.layout}${h.detail ? `; ${h.detail}` : ""})`);
         }
       }
     });

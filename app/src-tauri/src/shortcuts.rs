@@ -180,6 +180,8 @@ pub struct ProbeHit {
     name: String,
     keys: String,
     fired: bool,
+    /// How long it took to arrive, or why it may not have (keys Windows refused, a modifier already down).
+    detail: String,
 }
 
 #[derive(serde::Serialize)]
@@ -281,9 +283,15 @@ fn probe_blocking(shortcuts: Vec<(String, String)>, layout: String) -> Result<Pr
             let parts: Vec<&str> = keys.split('+').map(|p| p.trim()).collect();
             let Some((k, mods)) = parts.split_last() else { continue };
             let Some(sc) = scan_code(k) else {
-                hits.push(ProbeHit { name, keys, fired: false });
+                hits.push(ProbeHit { name, keys, fired: false, detail: "no physical key for it".into() });
                 continue;
             };
+            // A modifier already down (Shift, Win, or a Ctrl/Alt left pressed) makes Windows see other keys.
+            let down: Vec<&str> = [(VK_SHIFT, "Shift"), (VK_LWIN, "Win"), (VK_RWIN, "Win"), (VK_CONTROL, "Ctrl"), (VK_MENU, "Alt")]
+                .iter()
+                .filter(|(vk, _)| (GetAsyncKeyState(*vk as i32) as u16 & 0x8000) != 0)
+                .map(|(_, n)| *n)
+                .collect();
             let mut seq = Vec::new();
             let mods: Vec<u16> = mods
                 .iter()
@@ -301,10 +309,26 @@ fn probe_blocking(shortcuts: Vec<(String, String)>, layout: String) -> Result<Pr
             for m in mods.iter().rev() {
                 seq.push(key(*m, true));
             }
-            SendInput(seq.len() as u32, seq.as_ptr(), std::mem::size_of::<INPUT>() as i32);
-            sleep(Duration::from_millis(300));
-            let fired = PROBE.lock().map(|mut p| p.as_mut().map(|v| std::mem::take(v).contains(&name)).unwrap_or(false)).unwrap_or(false);
-            hits.push(ProbeHit { name, keys, fired });
+            let sent = SendInput(seq.len() as u32, seq.as_ptr(), std::mem::size_of::<INPUT>() as i32);
+            let refused = if sent as usize != seq.len() { Some(windows_sys::Win32::Foundation::GetLastError()) } else { None };
+            // Up to 1.5 s: the hotkey reaches the app's event loop, which may be busy (0.1.182 waited 300 ms).
+            let clock = std::time::Instant::now();
+            let mut fired = false;
+            while clock.elapsed() < Duration::from_millis(1500) {
+                sleep(Duration::from_millis(50));
+                fired = PROBE.lock().map(|mut p| p.as_mut().map(|v| std::mem::take(v).contains(&name)).unwrap_or(false)).unwrap_or(false);
+                if fired || refused.is_some() {
+                    break;
+                }
+            }
+            let mut detail = if fired { format!("{} ms", clock.elapsed().as_millis()) } else { "nothing within 1.5 s".to_string() };
+            if let Some(e) = refused {
+                detail = format!("Windows took {sent} of {} key events (error {e})", seq.len());
+            }
+            if !down.is_empty() {
+                detail.push_str(&format!("; already down: {}", down.join("+")));
+            }
+            hits.push(ProbeHit { name, keys, fired, detail });
         }
         *PROBE.lock().map_err(|e| e.to_string())? = None;
         if !layout.is_empty() {
