@@ -2,20 +2,19 @@
 
 Updated at the end of every round. Public repository: generic content only. Earlier rounds: `docs/status-archive/`.
 
-## Latest round — 0.1.182 (Convert LaTeX: a marker's hidden paragraph scanned on its own)
+## Latest round — 0.1.183 (shortcut probe: longer wait, reason when a key does not fire)
 
-**Stable: 0.1.175.** **Test channel:** 0.1.182 — CI passed. **Gate unchanged:** core self-test `RESULT: PASS`, the 4 manual checks, then Promote.
+**Stable: 0.1.175.** **Test channel:** 0.1.183 — CI passed. **Gate unchanged:** core self-test `RESULT: PASS`, the 4 manual checks, then Promote.
 
-**0.1.181 core self-test on the owner's PC: `RESULT: FAIL`** — 338 checks, 316 passed, 1 failed (0.1.180: 9). Both 0.1.181 fixes held. The one left, "a second run finds only the deliberate errors" (1 item still to convert), failed the same way on 0.1.179–0.1.181: 0.1.181 did not fix it.
+**0.1.182 core self-test on the owner's PC: `RESULT: FAIL`** — 339 checks, 306 passed, 12 failed (0.1.181: 1). The second-run fix held (0 items to convert, the 6 deliberate issues). All 12 failures: the 6 Word shortcuts did not fire in the probe, with the current and the Arabic (101) layout. They passed on 0.1.179–0.1.181 (Word 16.0.19628); 0.1.182 ran on Word 16.0.20625. "All registered by this process" passed.
 
-**Fixed: a second Convert LaTeX run found a deliberate error as still to convert.**
-- Cause: the same Word behaviour as in 0.1.181, in `ScanInterchange`, which walked Word's paragraphs. A marker's hidden paragraph and the one after it came back as one paragraph, with the marker's start and style Normal. The planner took it for the marker and skipped its equation check, so the deliberately unnumbered `eq:newton` equation (no section marker yet) counted as still to convert.
-- Now: `ScanInterchange` splits Word's paragraphs at their own marks (`OwnParagraphs`), keys numbers and markers by each field's own paragraph, and reads a split part's style from its mark. Convert LaTeX sets a display equation's tabs on its own paragraph and looks for moved text in it (`OwnParagraph`), so the marker before it is untouched.
-- Checked on the owner's PC: the saved test document, scanned in a hidden Word instance with the fixed logic, finds 0 items to convert and the 6 deliberate issues.
+**Checked on the owner's PC since:**
+- A real Ctrl+Alt+J press in Word works (owner).
+- An injected hotkey (a spare Ctrl+Alt+Y, sent as the probe sends keys) fires with Word 16.0.20625 in front: a fresh Word instance and the owner's open Word (with permission). So Word does not drop simulated keys; the cause is not found yet.
 
-**Owner's PC:** update to 0.1.182 (Test channel), core self-test with a new blank document; if `RESULT: PASS`, the 4 manual checks, then Promote.
+**Changed: the probe** waits up to 1.5 s per key (was a fixed 300 ms) and reports, per key, the time it took or why it may not have fired: key events Windows refused, modifiers already down.
 
-**0.1.182 core self-test on the owner's PC: `RESULT: FAIL`**: 339 checks, 306 passed, 12 failed. The second-run check now passes (0 items to convert, the 6 deliberate issues). New since 0.1.181: Word updated 16.0.19628 → 16.0.20625, and all 6 Word shortcuts (Ctrl+Alt+J ; ' [ , /) do not fire in the probe, with the current and the Arabic (101) layout, although they are registered ("all registered by this process" passes). Shortcut code unchanged since 0.1.181. Open: does a real key press work in Word?
+**Owner's PC:** update to 0.1.183 (Test channel), core self-test with a new blank document. If the shortcuts still fail, the report says why; if `RESULT: PASS`, the 4 manual checks, then Promote.
 
 **Local build (owner's PC):** pnpm 10.28.0 via `npx`; .NET SDK 10.0.404 (connector tests need `DOTNET_ROLL_FORWARD=Major`); `tauri build --no-bundle` builds the full app. Code lookups: graphify code graph in `graphify-out/` (local only, git-excluded).
 
