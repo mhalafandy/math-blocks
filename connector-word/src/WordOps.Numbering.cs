@@ -207,6 +207,38 @@ namespace MathBlocks.WordConnector
             }
         }
 
+        /// <summary>
+        /// The document's paragraphs inside one of Word's (see OwnParagraph): itself, or, when a hidden mark joined
+        /// paragraphs, each part up to and including its own mark.
+        /// </summary>
+        internal static List<Word.Range> OwnParagraphs(Word.Paragraph para)
+        {
+            var r = para.Range;
+            var list = new List<Word.Range>();
+            try
+            {
+                if (r.Font.Hidden == 0)
+                {
+                    list.Add(r);
+                    return list;
+                }
+                var doc = r.Document;
+                int s = r.Start;
+                foreach (var m in MarksIn(doc, r.Start, r.End - 1))
+                {
+                    list.Add(doc.Range(s, m + 1));
+                    s = m + 1;
+                }
+                list.Add(doc.Range(s, r.End));
+            }
+            catch (COMException)
+            {
+                list.Clear();
+                list.Add(r);
+            }
+            return list;
+        }
+
         /// <summary>Positions of the paragraph marks in [a, b), hidden ones included.</summary>
         private static List<int> MarksIn(Word.Document doc, int a, int b)
         {

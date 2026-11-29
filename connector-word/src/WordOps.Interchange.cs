@@ -38,7 +38,8 @@ namespace MathBlocks.WordConnector
                 try
                 {
                     code = f.Code.Text ?? "";
-                    at = f.Code.Paragraphs[1].Range.Start;
+                    // The document's paragraph: a marker's hidden paragraph is not the one after it (OwnParagraph).
+                    at = OwnParagraph(f.Code).Start;
                 }
                 catch (COMException)
                 {
@@ -63,7 +64,7 @@ namespace MathBlocks.WordConnector
                             bool hid = doc.Bookmarks.ShowHidden;
                             doc.Bookmarks.ShowHidden = true;
                             // The number's bookmark, not its number-only twin (…N / _MBEqN_): the shortest name.
-                            foreach (Word.Bookmark bm in f.Code.Paragraphs[1].Range.Bookmarks)
+                            foreach (Word.Bookmark bm in OwnParagraph(f.Code).Bookmarks)
                                 if ((bm.Name.StartsWith(BookmarkPrefix, StringComparison.Ordinal) || bm.Name.StartsWith(MathTypeBookmarkPrefix, StringComparison.Ordinal)) && (bookmark.Length == 0 || bm.Name.Length < bookmark.Length)) bookmark = bm.Name;
                             doc.Bookmarks.ShowHidden = hid;
                         }
@@ -73,9 +74,11 @@ namespace MathBlocks.WordConnector
                 }
             }
             var paragraphs = new List<object>();
-            foreach (Word.Paragraph para in doc.Paragraphs)
+            // Word joins a marker's hidden paragraph to the next one: each is scanned on its own, or the
+            // paragraph after a marker passed as the marker (its equation was not checked; 0.1.181 self-test).
+            foreach (Word.Paragraph wordPara in doc.Paragraphs)
+            foreach (var r in OwnParagraphs(wordPara))
             {
-                var r = para.Range;
                 var text = r.Text ?? "";
                 int start = r.Start;
                 bool hasNumber = numbered.Contains(start);
@@ -87,7 +90,7 @@ namespace MathBlocks.WordConnector
                     ["start"] = start,
                     ["end"] = start + body.Length,
                     ["text"] = body,
-                    ["style"] = StyleNameOf(para),
+                    ["style"] = r.Start == wordPara.Range.Start && r.End == wordPara.Range.End ? StyleNameOf(wordPara) : MarkStyleName(r),
                 };
                 if (hasNumber) entry["numbered"] = true;
                 if (numberInfo.TryGetValue(start, out var ni))
@@ -150,6 +153,19 @@ namespace MathBlocks.WordConnector
             try
             {
                 return ((Word.Style)para.get_Style()).NameLocal ?? "";
+            }
+            catch (Exception)
+            {
+                return "";
+            }
+        }
+
+        /// <summary>The style of a part of a joined paragraph (OwnParagraphs): its mark's (Word gives the joined one Normal).</summary>
+        private static string MarkStyleName(Word.Range own)
+        {
+            try
+            {
+                return ((Word.Style)own.Document.Range(own.End - 1, own.End).get_Style()).NameLocal ?? "";
             }
             catch (Exception)
             {
@@ -319,11 +335,12 @@ namespace MathBlocks.WordConnector
                     r.Text = "\t";
                     InsertInline(doc, doc.Range(start + 1, start + 1), RunsOnly(flat));
                     FinishInserted(doc, flat, start + 1, tag);
-                    var para = doc.Range(start, start).Paragraphs[1];
+                    // Its own paragraph: tabs set on Word's would also change a marker's hidden paragraph before it.
+                    var para = OwnParagraph(doc.Range(start, start));
                     EnsureEquationTabs(para, numbered);
                     if (!numbered) return null;
                     int after = -1;
-                    foreach (Word.InlineShape s in doc.Range(start, para.Range.End).InlineShapes)
+                    foreach (Word.InlineShape s in doc.Range(start, para.End).InlineShapes)
                     {
                         after = s.Range.End;
                         break;
@@ -377,7 +394,7 @@ namespace MathBlocks.WordConnector
         {
             var r = doc.Range(start, end);
             if ((r.Text ?? "") == expect) return r;
-            var para = doc.Range(start, start).Paragraphs[1].Range;
+            var para = OwnParagraph(doc.Range(start, start));
             if (wholeParagraph)
             {
                 var content = doc.Range(para.Start, para.End - 1);
@@ -387,12 +404,13 @@ namespace MathBlocks.WordConnector
         }
 
         /// <summary>A display paragraph without custom tab stops gets the centre (and right) tab of a numbered equation.</summary>
-        private static void EnsureEquationTabs(Word.Paragraph para, bool numbered)
+        private static void EnsureEquationTabs(Word.Range own, bool numbered)
         {
+            var para = own.ParagraphFormat;
             int custom = 0;
             foreach (Word.TabStop ts in para.TabStops) if (ts.CustomTab) custom++;
             if (custom > 0) return;
-            var ps = para.Range.Sections[1].PageSetup;
+            var ps = own.Sections[1].PageSetup;
             float width = ps.PageWidth - ps.LeftMargin - ps.RightMargin - para.LeftIndent - para.RightIndent;
             para.Alignment = Word.WdParagraphAlignment.wdAlignParagraphLeft;
             para.FirstLineIndent = 0;
