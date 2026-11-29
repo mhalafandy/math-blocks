@@ -4,7 +4,7 @@ Updated at the end of every round. Public repository: generic content only. Earl
 
 ## Latest round — 0.1.183 (shortcut probe: longer wait, reason when a key does not fire)
 
-**Stable: 0.1.175.** **Test channel:** 0.1.183 — CI passed. **Gate unchanged:** core self-test `RESULT: PASS`, the 4 manual checks, then Promote.
+**Stable: 0.1.183** (promoted 29 Nov 2026; previous stable 0.1.175 kept for one-click rollback). **Test channel:** 0.1.183 — CI passed. **Gate (unchanged):** core self-test `RESULT: PASS`, the 4 manual checks, then Promote.
 
 **0.1.182 core self-test on the owner's PC: `RESULT: FAIL`** — 339 checks, 306 passed, 12 failed (0.1.181: 1). The second-run fix held (0 items to convert, the 6 deliberate issues). All 12 failures: the 6 Word shortcuts did not fire in the probe, with the current and the Arabic (101) layout. They passed on 0.1.179–0.1.181 (Word 16.0.19628); 0.1.182 ran on Word 16.0.20625. "All registered by this process" passed.
 
@@ -16,7 +16,9 @@ Updated at the end of every round. Public repository: generic content only. Earl
 
 **0.1.183 core self-test on the owner's PC: `RESULT: PASS`**: 339 checks, 0 failed (18:23 run). Two earlier runs that day failed only in the shortcut probe (12, then 4). Every key that missed had Ctrl already held down before the test pressed anything (in the second run it was released partway through). So the 0.1.182 failures came from a Ctrl key held down outside the test, not from Word or the shortcuts. Open (not urgent): the probe could release modifiers already down before pressing, or report them as information.
 
-**Owner's PC:** the 4 manual checks (double-click edit, right-click floating editor, drag to another line and to another document), then Promote 0.1.183.
+**Gate met:** the owner's 4 manual checks passed; Promote run 46280188827 succeeded and the stable manifest shows 0.1.183.
+
+**Local tools:** GitHub CLI 2.106.0 installed and signed in (`C:Program FilesGitHub CLIgh.exe`), so Promote and CI checks can run from here.
 
 **Local build (owner's PC):** pnpm 10.28.0 via `npx`; .NET SDK 10.0.404 (connector tests need `DOTNET_ROLL_FORWARD=Major`); `tauri build --no-bundle` builds the full app. Code lookups: graphify code graph in `graphify-out/` (local only, git-excluded).
 
