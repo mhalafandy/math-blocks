@@ -83,6 +83,13 @@ namespace MathBlocks.WordConnector
 
         public static string ReferenceRuns(string bookmark) => Field(ReferenceCode(bookmark), "(1)");
 
+        /// <summary>
+        /// A field code that belongs to an equation number. A numbering marker's counters (ours and MathType's
+        /// "Equation Chapter … Section …") restart with \r; a number never does.
+        /// </summary>
+        public static bool IsNumberCode(string code) =>
+            (code ?? "").Contains("SEQ ") && !System.Text.RegularExpressions.Regex.IsMatch(code, @"\\r\b");
+
         public static string Package(string runs) =>
             "<?xml version=\"1.0\" standalone=\"yes\"?><pkg:package xmlns:pkg=\"http://schemas.microsoft.com/office/2006/xmlPackage\">"
             + "<pkg:part pkg:name=\"/_rels/.rels\" pkg:contentType=\"application/vnd.openxmlformats-package.relationships+xml\"><pkg:xmlData>"

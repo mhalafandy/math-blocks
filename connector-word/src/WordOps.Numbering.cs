@@ -148,33 +148,92 @@ namespace MathBlocks.WordConnector
         /// <summary>Deletes the number, tabs and bookmark around a numbered equation (if any).</summary>
         private static void RemoveNumber(Word.Document doc, Eq cc)
         {
-            var para = cc.Range.Paragraphs[1];
-            if (!HasNumberField(para.Range)) return;
+            // The equation's own paragraph: never a numbering marker before it (see OwnParagraph).
+            var para = OwnParagraph(cc.Range);
+            if (!HasNumberField(para)) return;
             bool hidden = doc.Bookmarks.ShowHidden;
             doc.Bookmarks.ShowHidden = true;
             try
             {
-                foreach (Word.Bookmark bm in para.Range.Bookmarks.Cast<Word.Bookmark>().ToList())
+                foreach (Word.Bookmark bm in para.Bookmarks.Cast<Word.Bookmark>().ToList())
                     if (bm.Name.StartsWith(BookmarkPrefix, StringComparison.Ordinal) || bm.Name.StartsWith(MathTypeBookmarkPrefix, StringComparison.Ordinal)) bm.Delete();
             }
             finally
             {
                 doc.Bookmarks.ShowHidden = hidden;
             }
-            int ccEnd = cc.After, ccStart = cc.Before;
-            if (para.Range.End - 1 > ccEnd) doc.Range(ccEnd, para.Range.End - 1).Delete();
-            if (ccStart > para.Range.Start) doc.Range(para.Range.Start, ccStart).Delete();
-            para.TabStops.ClearAll();
+            int ccEnd = cc.After, ccStart = cc.Before, paraStart = para.Start;
+            if (para.End - 1 > ccEnd) doc.Range(ccEnd, para.End - 1).Delete();
+            if (ccStart > paraStart) doc.Range(paraStart, ccStart).Delete();
+            doc.Range(paraStart, paraStart).ParagraphFormat.TabStops.ClearAll();
         }
 
         private static bool HasNumberField(Word.Range r)
         {
             foreach (Word.Field f in r.Fields)
             {
-                var code = f.Code?.Text ?? "";
-                if (code.Contains("SEQ ")) return true;
+                if (NumberFields.IsNumberCode(f.Code?.Text ?? "")) return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// The paragraph holding a range, as the document has it. While hidden text is not shown, Word (16.0.19628)
+        /// reports a paragraph whose mark is hidden (a numbering marker's) as part of the next one, so
+        /// Paragraphs[1] of the text or equation after a marker also held the marker: its counters made that
+        /// paragraph look numbered (Repair bookmarked it as a number) and RemoveNumber would delete it. The end
+        /// is Word's (a hidden mark only ever joins the paragraph after it); the start is after the last mark before
+        /// the range, found with hidden text included (0.1.180 core self-test).
+        /// </summary>
+        internal static Word.Range OwnParagraph(Word.Range at)
+        {
+            var para = at.Paragraphs[1].Range;
+            try
+            {
+                // Nothing hidden in it: Word's paragraph is the document's.
+                if (para.Font.Hidden == 0) return para;
+                var doc = para.Document;
+                int start = para.Start, end = para.End, pos = Math.Max(para.Start, at.Start);
+                var before = MarksIn(doc, start, pos);
+                if (before.Count > 0) start = before[before.Count - 1] + 1;
+                // Inside a hidden paragraph itself (a marker): it ends at its own mark.
+                var after = MarksIn(doc, pos, end - 1);
+                if (after.Count > 0) end = after[0] + 1;
+                return doc.Range(start, end);
+            }
+            catch (COMException)
+            {
+                return para;
+            }
+        }
+
+        /// <summary>Positions of the paragraph marks in [a, b), hidden ones included.</summary>
+        private static List<int> MarksIn(Word.Document doc, int a, int b)
+        {
+            var marks = new List<int>();
+            if (b <= a) return marks;
+            var r = doc.Range(a, b);
+            r.TextRetrievalMode.IncludeHiddenText = true;
+            r.TextRetrievalMode.IncludeFieldCodes = true;
+            var t = r.Text ?? "";
+            for (int i = 0; i < t.Length; i++) if (t[i] == '\r') marks.Add(a + i);
+            // With hidden text and field codes the text matches the positions; each mark is checked, and if one is
+            // not where the text says (a table, an object), every position is read instead.
+            foreach (var m in marks)
+            {
+                if (IsParagraphMark(doc, m)) continue;
+                marks.Clear();
+                for (int q = a; q < b; q++) if (IsParagraphMark(doc, q)) marks.Add(q);
+                break;
+            }
+            return marks;
+        }
+
+        private static bool IsParagraphMark(Word.Document doc, int p)
+        {
+            var c = doc.Range(p, p + 1);
+            c.TextRetrievalMode.IncludeHiddenText = true;
+            return (c.Text ?? "") == "\r";
         }
 
         /// <summary>Number of the equation's paragraph, for the editor: null when not numbered.</summary>
@@ -182,14 +241,14 @@ namespace MathBlocks.WordConnector
         {
             try
             {
-                var para = cc.Range.Paragraphs[1];
-                if (!HasNumberField(para.Range)) return null;
+                var para = OwnParagraph(cc.Range);
+                if (!HasNumberField(para)) return null;
                 var doc = (Word.Document)cc.Range.Document;
                 bool hidden = doc.Bookmarks.ShowHidden;
                 doc.Bookmarks.ShowHidden = true;
                 try
                 {
-                    foreach (Word.Bookmark bm in para.Range.Bookmarks)
+                    foreach (Word.Bookmark bm in para.Bookmarks)
                         if (bm.Name.StartsWith(BookmarkPrefix, StringComparison.Ordinal) || bm.Name.StartsWith(MathTypeBookmarkPrefix, StringComparison.Ordinal))
                             return new Dictionary<string, object> { ["bookmark"] = bm.Name, ["number"] = NumberText(bm) };
                 }
@@ -300,7 +359,7 @@ namespace MathBlocks.WordConnector
 
         private static string NumberText(Word.Bookmark bm)
         {
-            var single = NumberTextOf(bm.Range.Paragraphs[1].Range);
+            var single = NumberTextOf(OwnParagraph(bm.Range));
             if (single.Length > 0) return single;
             var text = bm.Range.Text ?? "";
             // MathType's bookmark covers a MACROBUTTON field: take what the field displays.
@@ -323,7 +382,7 @@ namespace MathBlocks.WordConnector
                     var name = bm.Name;
                     bool ours = name.StartsWith(BookmarkPrefix, StringComparison.Ordinal);
                     if (!ours && !name.StartsWith(MathTypeBookmarkPrefix, StringComparison.Ordinal)) continue;
-                    var para = bm.Range.Paragraphs[1].Range;
+                    var para = OwnParagraph(bm.Range);
                     string tag = null, flatOpc = null;
                     foreach (Word.InlineShape s in para.InlineShapes)
                     {
@@ -551,7 +610,7 @@ namespace MathBlocks.WordConnector
                 foreach (var cc0 in AllEquations(doc))
                 {
                     var tag = cc0.Tag;
-                    var para = cc0.Range.Paragraphs[1].Range;
+                    var para = OwnParagraph(cc0.Range);
                     if (!HasNumberField(para)) continue;
                     // Rebuilt every time (format changes apply too); the bookmark name is kept.
                     string name = null;
@@ -560,13 +619,15 @@ namespace MathBlocks.WordConnector
                     if (name == null) name = BookmarkPrefix + InstanceId(tag);
                     RemoveNumber(doc, cc0);
                     var cc = FindByTag(doc, tag)[0];
-                    var pr = cc.Range.Paragraphs[1];
-                    var ps = pr.Range.Sections[1].PageSetup;
-                    float width = ps.PageWidth - ps.LeftMargin - ps.RightMargin - pr.LeftIndent - pr.RightIndent;
-                    pr.TabStops.ClearAll();
-                    pr.TabStops.Add(width / 2, Word.WdTabAlignment.wdAlignTabCenter);
-                    pr.TabStops.Add(width, Word.WdTabAlignment.wdAlignTabRight);
-                    doc.Range(pr.Range.Start, pr.Range.Start).InsertBefore("\t");
+                    var pr = OwnParagraph(cc.Range);
+                    var pf = pr.ParagraphFormat;
+                    var ps = pr.Sections[1].PageSetup;
+                    float width = ps.PageWidth - ps.LeftMargin - ps.RightMargin - pf.LeftIndent - pf.RightIndent;
+                    var tabs = doc.Range(pr.Start, pr.Start).ParagraphFormat.TabStops;
+                    tabs.ClearAll();
+                    tabs.Add(width / 2, Word.WdTabAlignment.wdAlignTabCenter);
+                    tabs.Add(width, Word.WdTabAlignment.wdAlignTabRight);
+                    doc.Range(pr.Start, pr.Start).InsertBefore("\t");
                     InsertNumber(doc, FindByTag(doc, tag)[0], fmt, name);
                     numbers++;
                 }
@@ -680,7 +741,7 @@ namespace MathBlocks.WordConnector
         {
             string code;
             try { code = f.Code?.Text ?? ""; } catch (COMException) { return FieldRole.Other; }
-            if (code.Contains("SEQ MBEq") || code.Contains("SEQ MTEqn") || code.Contains("MBPlaceRef") || code.Contains("SEQ MBChap") || code.Contains("SEQ MBSec") || (code.Contains("STYLEREF") && code.Contains("\\s") && HasNumberField(f.Code.Paragraphs[1].Range)))
+            if (code.Contains("SEQ MBEq") || code.Contains("SEQ MTEqn") || code.Contains("MBPlaceRef") || code.Contains("SEQ MBChap") || code.Contains("SEQ MBSec") || (code.Contains("STYLEREF") && code.Contains("\\s") && HasNumberField(OwnParagraph(f.Code))))
                 return FieldRole.Number;
             if (code.Contains("REF " + BookmarkPrefix) || code.Contains("REF _MBEqN_") || code.Contains("REF " + MathTypeBookmarkPrefix) || code.Contains("GOTOBUTTON " + BookmarkPrefix)) return FieldRole.Reference;
             return FieldRole.Other;

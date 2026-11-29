@@ -16,16 +16,10 @@ namespace MathBlocks.WordConnector
     {
         internal static bool IsMathType(Word.InlineShape s)
         {
-            try
-            {
-                if (s.Type != Word.WdInlineShapeType.wdInlineShapeEmbeddedOLEObject) return false;
-                var id = s.OLEFormat?.ProgID ?? "";
-                return id.StartsWith("Equation.", StringComparison.OrdinalIgnoreCase);
-            }
-            catch (COMException)
-            {
-                return false;
-            }
+            // Not OLEFormat.ProgID alone: on a PC without MathType, Word returns it empty (only the class name is
+            // right), so no MathType object was found to convert (0.1.180 core self-test). ProgIdOf reads both.
+            var id = ProgIdOf(s) ?? "";
+            return id.StartsWith(MathTypeProgIdPrefix, StringComparison.OrdinalIgnoreCase);
         }
 
         private struct ParaSpan

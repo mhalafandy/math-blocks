@@ -268,6 +268,14 @@ static class Program
         ReadBack();
         DocXmlSplit();
         GuardTests.Run(Check);
+        // A numbering marker's counters are not a number (Word can report a marker inside the next paragraph).
+        Check(NumberFields.IsNumberCode(" SEQ MBEq \\h \\* MERGEFORMAT ") && NumberFields.IsNumberCode(" SEQ MBEq \\c \\* Arabic \\* MERGEFORMAT ") && NumberFields.IsNumberCode(" SEQ MBEq \\h \\s 1 \\* MERGEFORMAT ") && NumberFields.IsNumberCode(" SEQ MTEqn \\c \\* Arabic \\* MERGEFORMAT "), "number fields: SEQ counters of a number count as a number");
+        Check(!NumberFields.IsNumberCode(" MACROBUTTON MBEquationSection Equation Chapter 1 Section 0 SEQ MBEq \\r 0 \\h \\* MERGEFORMAT ") && !NumberFields.IsNumberCode(" SEQ MBSec \\r 1 \\h \\* MERGEFORMAT ") && !NumberFields.IsNumberCode(" SEQ MTChap \\r 1 \\h \\* MERGEFORMAT ") && !NumberFields.IsNumberCode(" REF _MBEq_1_1_1 \\h \\* MERGEFORMAT "), "number fields: a numbering marker's restarting counters and references are not a number");
+        foreach (var c in cases)
+        {
+            var codes = Analyse(Para(NumberFields.NumberRuns(c.f, "_MBEq_x", "_MBEqN_x", c.appendix))).codes;
+            Check(codes.Where(x => x.code.Contains("SEQ ")).All(x => NumberFields.IsNumberCode(x.code)), "number fields: every SEQ field of " + c.label + " counts as a number");
+        }
         // Word may return null from SelectContentControlsByTag (no content controls at all): only ControlsWithTag calls it.
         {
             var src = System.IO.Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "src");

@@ -18,6 +18,8 @@ namespace MathBlocks.WordConnector
     internal sealed partial class WordOps
     {
         internal const string ObjectProgIdPrefix = "MathBlocks.Equation";
+        /// <summary>MathType's objects (Equation.DSMT4, Equation.3 …).</summary>
+        internal const string MathTypeProgIdPrefix = "Equation.";
 
         private static readonly Regex OleEmbedding = new Regex("<pkg:part [^>]*pkg:contentType=\"application/vnd\\.openxmlformats-officedocument\\.oleObject\"[^>]*>\\s*<pkg:binaryData>([^<]*)</pkg:binaryData>", RegexOptions.Compiled);
 
@@ -38,11 +40,12 @@ namespace MathBlocks.WordConnector
             }
             // Word knows the ProgID (a registered class, e.g. MathType's): that is the answer, no XML read.
             if (!string.IsNullOrEmpty(fromWord)) return fromWord;
-            // For a class not registered on the PC Word returns an empty ProgID but the right class name.
+            // For a class not registered on the PC Word returns an empty ProgID but the right class name
+            // (ours, or MathType's "Equation.DSMT4" on a PC without MathType: Word 16.0.19628, 0.1.180 self-test).
             try
             {
                 var cls = s.OLEFormat.ClassType;
-                if (!string.IsNullOrEmpty(cls) && cls.StartsWith(ObjectProgIdPrefix, StringComparison.Ordinal)) return cls;
+                if (!string.IsNullOrEmpty(cls) && (cls.StartsWith(ObjectProgIdPrefix, StringComparison.Ordinal) || cls.StartsWith(MathTypeProgIdPrefix, StringComparison.OrdinalIgnoreCase))) return cls;
             }
             catch (Exception)
             {

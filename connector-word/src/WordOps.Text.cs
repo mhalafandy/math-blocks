@@ -148,7 +148,7 @@ namespace MathBlocks.WordConnector
                 {
                     doc.Bookmarks.ShowHidden = hidden;
                 }
-                result["numbered"] = HasNumberField(r.Paragraphs[1].Range);
+                result["numbered"] = HasNumberField(OwnParagraph(r));
             }
             catch (COMException)
             {

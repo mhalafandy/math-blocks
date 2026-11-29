@@ -468,15 +468,16 @@ namespace MathBlocks.WordConnector
             {
                 foreach (var cc in AllEquations(doc))
                 {
-                    var para = cc.Range.Paragraphs[1];
-                    if (!HasNumberField(para.Range)) continue;
+                    // Its own paragraph: a numbering marker before it is not a number (see OwnParagraph).
+                    var para = OwnParagraph(cc.Range);
+                    if (!HasNumberField(para)) continue;
                     bool has = false;
-                    foreach (Word.Bookmark bm in para.Range.Bookmarks)
+                    foreach (Word.Bookmark bm in para.Bookmarks)
                         if (bm.Name.StartsWith(BookmarkPrefix, StringComparison.Ordinal) || bm.Name.StartsWith(MathTypeBookmarkPrefix, StringComparison.Ordinal)) has = true;
                     if (has) continue;
                     int numStart = cc.After;
-                    while (numStart < para.Range.End - 1 && doc.Range(numStart, numStart + 1).Text == "\t") numStart++;
-                    if (numStart >= para.Range.End - 1) continue;
+                    while (numStart < para.End - 1 && doc.Range(numStart, numStart + 1).Text == "\t") numStart++;
+                    if (numStart >= para.End - 1) continue;
                     if (dry)
                     {
                         added++;
@@ -484,7 +485,7 @@ namespace MathBlocks.WordConnector
                     }
                     var name = BookmarkPrefix + InstanceId(cc.Tag);
                     if (doc.Bookmarks.Exists(name)) name = BookmarkPrefix + RandomId(12);
-                    doc.Bookmarks.Add(name, doc.Range(numStart, para.Range.End - 1));
+                    doc.Bookmarks.Add(name, doc.Range(numStart, para.End - 1));
                     added++;
                 }
             }
