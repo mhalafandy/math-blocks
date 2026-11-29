@@ -268,6 +268,16 @@ static class Program
         ReadBack();
         DocXmlSplit();
         GuardTests.Run(Check);
+        // Word may return null from SelectContentControlsByTag (no content controls at all): only ControlsWithTag calls it.
+        {
+            var src = System.IO.Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "src");
+            if (!System.IO.Directory.Exists(src)) src = System.IO.Path.Combine("connector-word", "src");
+            var direct = System.IO.Directory.GetFiles(src, "*.cs")
+                .SelectMany(f => System.IO.File.ReadAllLines(f).Select((l, i) => (f, i, l)))
+                .Where(x => x.l.Contains(".SelectContentControlsByTag(") && !x.l.Contains("var found = doc.SelectContentControlsByTag(tag);"))
+                .Select(x => System.IO.Path.GetFileName(x.f) + ":" + (x.i + 1)).ToList();
+            Check(System.IO.Directory.Exists(src) && direct.Count == 0, "SelectContentControlsByTag only through ControlsWithTag (Word can return null)" + (direct.Count > 0 ? ": " + string.Join(", ", direct) : ""));
+        }
         // Replacing in place: the new equation's package brings no paragraph properties.
         var pkg = "<pkg:package><w:document><w:body><w:p><w:pPr><w:pStyle w:val=\"X\"/><w:jc w:val=\"center\"/></w:pPr><w:r><w:t>x</w:t></w:r></w:p></w:body></w:document></pkg:package>";
         Check(!PictureXml.RunsOnly(pkg).Contains("<w:pPr>") && PictureXml.RunsOnly(pkg).Contains("<w:r><w:t>x</w:t></w:r>"), "replace in place: the package's paragraph properties are removed, its runs kept");

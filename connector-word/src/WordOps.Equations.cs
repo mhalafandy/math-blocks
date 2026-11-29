@@ -294,6 +294,20 @@ namespace MathBlocks.WordConnector
             }
         }
 
+        /// <summary>
+        /// The content controls with this tag; empty, never null. Word 16.0.19628 returns null (not an empty
+        /// collection) from SelectContentControlsByTag when the document has no content controls at all, so every
+        /// insert into a new blank document failed (0.1.179 core self-test). Always call this, never Word's directly.
+        /// </summary>
+        internal static List<Word.ContentControl> ControlsWithTag(Word.Document doc, string tag)
+        {
+            var list = new List<Word.ContentControl>();
+            var found = doc.SelectContentControlsByTag(tag);
+            if (found == null) return list;
+            foreach (Word.ContentControl cc in found) list.Add(cc);
+            return list;
+        }
+
         /// <summary>The equations with this ID (one normally; copies share it until they get their own).</summary>
         internal static List<Eq> FindByTag(Word.Document doc, string tag)
         {
@@ -304,7 +318,7 @@ namespace MathBlocks.WordConnector
                 if (TagOf(s) == tag && !InsideMathBlocksControl(s.Range)) list.Add(new Eq(s));
             var facts = FactsOf(doc);
             if (facts != null) { if (facts.ControlsByTag.TryGetValue(tag, out var ccs)) foreach (var cc in ccs) list.Add(new Eq(cc)); }
-            else foreach (Word.ContentControl cc in doc.SelectContentControlsByTag(tag)) list.Add(new Eq(cc));
+            else foreach (var cc in ControlsWithTag(doc, tag)) list.Add(new Eq(cc));
             var found = WithoutTrackedDeletions(doc, list).OrderBy(e => SafeStart(e)).ToList();
             if (found.Count > 0) return found;
             // Not in the main text: footnotes, endnotes, text boxes, headers and footers.

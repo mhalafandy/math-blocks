@@ -670,8 +670,7 @@ namespace MathBlocks.WordConnector
                 }
                 cancel = true;
                 var newTag = _ops.AdoptEquation(math);
-                var wrapped = _app.ActiveDocument.SelectContentControlsByTag(newTag);
-                foreach (Word.ContentControl w in wrapped)
+                foreach (var w in WordOps.ControlsWithTag(_app.ActiveDocument, newTag))
                 {
                     Log.Info("equationActivated (adopted) " + newTag + " (has math: " + w.Range.WordOpenXML.Contains("oMath") + ")");
                     SendRequest("equationActivated", new Dictionary<string, object> { ["tag"] = newTag, ["flatOpc"] = w.Range.WordOpenXML, ["adopted"] = true });
