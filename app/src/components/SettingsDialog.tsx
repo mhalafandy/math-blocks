@@ -213,9 +213,12 @@ function AppearancePage({ go }: { go: (p: SettingsPage) => void }) {
             onChange={(v) => v !== "custom" && run(async () => (await import("../lib/docStyle")).saveDocumentStyle(withLimitsScripts(style, v === "compact" ? COMPACT_LIMITS_SCRIPTS : DEFAULT_LIMITS_SCRIPTS)))}
           />
           <button onClick={() => go("limits")}>Fine-tune…</button>
-          <button title="Back to the standard placement (the setting is removed from the style)" onClick={() => run(async () => (await import("../lib/docStyle")).saveDocumentStyle(withLimitsScripts(style, null)))}>
-            Reset
-          </button>
+          {/* Only when the style has the setting: with the standard placement there is nothing to reset. */}
+          {style.global.limitsScripts && (
+            <button title="Back to the standard placement (the setting is removed from the style)" onClick={() => run(async () => (await import("../lib/docStyle")).saveDocumentStyle(withLimitsScripts(style, null)))}>
+              Reset
+            </button>
+          )}
         </Row>
       </Section>
     </>

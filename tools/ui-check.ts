@@ -920,6 +920,7 @@ const BIG = {
   const page = await ctx.newPage();
   page.on("pageerror", (e) => console.log("page error:", e.message));
   await open(page);
+  await page.evaluate("window.__name = (f) => f");
   await page.getByRole("tab", { name: "Preview" }).click().catch(() => undefined);
   const EQUATIONS = [
     "\\vec{\\mathbf{A}}_1 = \\int_{V} \\left( x^2 \\vec{\\mathbf{1}} - \\vec{\\mathbf{u}}\\,\\vec{\\mathbf{u}} \\right) dV",

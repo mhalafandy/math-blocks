@@ -121,7 +121,8 @@ export function attachPictureLook(mf: MathfieldElement, host: HTMLElement, onPoi
       caret.style.animation = "none";
       void caret.offsetWidth;
       caret.style.animation = "";
-      caret.scrollIntoView({ block: "nearest", inline: "nearest" });
+      // Only while typing in it: scrolling into view moves every scrolled box around it (dialogs too).
+      if (mf.hasFocus()) caret.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
   };
 
