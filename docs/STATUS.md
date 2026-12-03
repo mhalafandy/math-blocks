@@ -2,28 +2,28 @@
 
 Updated at the end of every round. Public repository: generic content only. Earlier rounds: `docs/status-archive/`.
 
-## Latest round — 0.1.184 (shortcut probe lets go of modifiers already down)
+## Latest round — 0.1.185 (editor looks like Word; Limits and scripts; two markers in a row)
 
-**Stable: 0.1.183** (previous stable 0.1.175 kept for rollback). **Test channel:** 0.1.184 — CI passed (run 46287617461). **Gate (unchanged):** core self-test `RESULT: PASS`, the 4 manual checks, then Promote.
+**Stable: 0.1.183.** **Test channel:** 0.1.185 — CI: pending (commit d841f02). 0.1.184 (shortcut probe) is still waiting for its self-test; 0.1.185 includes it. **Gate (unchanged):** core self-test `RESULT: PASS`, the 4 manual checks, then Promote.
 
 **Built:**
-- Shortcut probe (`probe_blocking`, `app/src-tauri/src/shortcuts.rs`): before each key, any Shift/Ctrl/Alt/Win already down is let go (left or right key; for Alt and Win an unassigned key is pressed first, so no Word key tips or Start menu). A stuck Ctrl can no longer fail the gate. It is still reported in the key's detail: `already down: Ctrl (let go first)`, or `(could not be let go)` if a key is physically held.
-- Unit test `lets_go_of_modifiers_already_down`. Local: Rust 17 passed; JS 686 passed (2 files need the Linux font, CI only).
+- **Editor looks like Word:** the visual editor draws the equation with the picture renderer (`app/src/components/pictureLook*.ts`), so fonts, large operators and limits, arrows over adjacent letters, accent length/weight and binary-operator spacing are the Word picture's. MathLive types underneath (invisible); caret, selection, clicks, drag-select, tooltips and the right-click menu are mapped onto the picture. Settings → Editing → "Editor looks like Word" switches back. Display only: stored LaTeX and Word output unchanged.
+- **Limits and scripts** (Settings → Appearance, next to Accents; part of the document style): per group (integrals incl. contour, sums/products, others) limits beside or above/below for display and inline, shift and gap for each limit; subscript drop, superscript raise, gap after the base, extra shift after an accented letter, script and second-level sizes. Presets Default and Compact (Custom when fine-tuned), Fine-tune… with live preview, Reset. Absent in older documents: standard placement, same style fingerprint. `\limits`/`\nolimits` in the LaTeX still win.
+- **Convert LaTeX:** a new `\mbnumbering` after a hidden marker hides only its own paragraph (`OwnParagraph`); new self-test step "two markers in a row".
+- **Tests:** unit tests (character matching, Limits and scripts reading/fingerprint/placement); guard fixtures `gen-style-limits-scripts(-text)`; ui-check "editor = Word picture" for 6 generic equations × display/inline × Default/Compact (every glyph within 0.001 em). Local: JS 697 passed (2 files need the Linux font, CI only), Rust 17, guard tests pass.
 
-**Needs the owner's PC:** core self-test on 0.1.184 (`RESULT: PASS`), the 4 manual checks, then Promote. Optional: hold Ctrl while the shortcut section runs; all 12 keys should still pass with "let go first" in the detail.
+**Needs the owner's PC:**
+- Core self-test on 0.1.185 (`RESULT: PASS`; new step in "Convert LaTeX: interchange convention document"), the 4 manual checks, then Promote.
+- Manual look: type the generic example `\vec{\mathbf{A}}_1 = \int_{V} \left( x^2 \vec{\mathbf{1}} - \vec{\mathbf{u}}\,\vec{\mathbf{u}} \right) dV` in display: the editor and the Word preview should look the same. Click between letters, drag-select, Backspace, arrows: the caret should sit where expected.
+- Try Limits and scripts → Compact, then Fine-tune → Save and redraw on a test document.
 
-**Open (none blocking):**
-- Convert LaTeX: a new `\mbnumbering` marker right after an existing marker still hides Word's joined paragraph (`WriteInterchangeItem`, case "marker"); harmless today, untested.
+**Open:**
+- Not matchable exactly: the caret, selection and empty-slot box are drawn by the editor over the picture; caret placement in constructs whose characters cannot be matched to MathLive's falls back to the nearest matched character. Kind colour hints in the editor (dashed outline on hover) are not drawn in the picture look; the tooltip still works.
+- Seen once in the browser test: the quick-style bar stayed visible after opening Settings. Not checked whether this is new.
 
-## Plan (round in progress) — the editor looks like the Word picture
+**Details:** how the editor gets there — the picture renderer records each character's box (`RenderResult.leaves`); MathLive's atoms are put in the renderer's reading order and matched by character (longest common subsequence); MathLive's `getElementInfo`/`getOffsetFromPoint` return picture places, so existing code (tooltips, placeholders, drops, menu) works unchanged. Restyling MathLive was rejected: TeX metrics, accents as font glyphs, no settings for limits or scripts.
 
-**How:** the editor draws the equation with the picture renderer itself (`renderSvg`, the same fonts, document style, accent settings, sizes and spacing as the Word picture and the Preview pane). MathLive stays underneath as the typing engine (keys, commands, undo, palette, kinds), with its own glyphs, caret and selection made invisible. The caret, selection and clicks are mapped between the two: each letter or symbol in the picture records its character, the sequence is matched to MathLive's atoms, and a click on the picture puts MathLive's caret on the matching atom. This covers all five differences in one change (fonts, large operators and their limits, arrows over adjacent letters, accent length/weight, spacing around binary operators), and the "Limits and scripts" settings will then apply to the editor automatically. Restyling MathLive was rejected: it lays out with TeX metrics, draws accents as font glyphs and has no settings for limits or scripts, so it could only come close.
-
-**Display only:** the stored LaTeX and what is written to Word stay the same. A setting (Settings → Editor, "Editor look") switches back to MathLive's own drawing if the mapping misbehaves.
-
-**What can't match exactly:** the caret, selection and the empty-slot placeholder exist only in the editor (drawn over the picture). LaTeX that the renderer does not support is drawn with its fallback, exactly as in the Preview pane. While typing in `\text{}` or a command name, MathLive's partial input shows as the renderer draws it. Caret placement inside constructs whose characters cannot be matched to MathLive's (rare) falls back to the nearest matched character.
-
-**CI check:** `tools/ui-check.ts` types generic equations (operators with limits, arrows over adjacent bold letters, binary-operator spacing) and compares the editor's drawing with the Preview pane's picture, glyph by glyph (positions in em).
+**Screenshots:** none committed (generic preview checks only).
 
 **Local tools:** GitHub CLI 2.106.0 installed and signed in (`C:\Program Files\GitHub CLI\gh.exe`), so Promote and CI checks can run from here.
 

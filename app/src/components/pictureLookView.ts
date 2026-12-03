@@ -41,6 +41,7 @@ export function attachPictureLook(mf: MathfieldElement, host: HTMLElement, onPoi
   host.appendChild(layer);
 
   let map: PictureMap | null = null;
+  let lastAt = "";
   let result: RenderResult | null = null;
   let emPx = 16;
   let sizeEm = 1;
@@ -84,6 +85,8 @@ export function attachPictureLook(mf: MathfieldElement, host: HTMLElement, onPoi
     const hr = host.parentElement?.getBoundingClientRect();
     const fr = mf.getBoundingClientRect();
     if (!hr || !result) return;
+    // The font size now (the editor's zoom changes it): sizes follow it.
+    emPx = parseFloat(getComputedStyle(mf).fontSize) || emPx;
     const wPx = (result.widthPt / sizeEm) * emPx;
     const hPx = (result.heightPt / sizeEm) * emPx;
     layer.style.left = `${fr.left - hr.left + (fr.width - wPx) / 2}px`;
@@ -111,10 +114,15 @@ export function attachPictureLook(mf: MathfieldElement, host: HTMLElement, onPoi
     const c = caretAt(map, mf.position, 1000);
     if (!c) return;
     Object.assign(caret.style, { display: "block", left: `${c.x * k - 1}px`, top: `${c.y * k}px`, height: `${c.h * k}px` });
-    // Restart the blink after a move.
-    caret.style.animation = "none";
-    void caret.offsetWidth;
-    caret.style.animation = "";
+    // After a move or an edit: the blink restarts, and a large equation scrolls to show the caret.
+    const at = `${mf.position}|${mf.value.length}`;
+    if (at !== lastAt) {
+      lastAt = at;
+      caret.style.animation = "none";
+      void caret.offsetWidth;
+      caret.style.animation = "";
+      caret.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
   };
 
   const show = (r: RenderResult | null, sizePt: number) => {
@@ -146,8 +154,9 @@ export function attachPictureLook(mf: MathfieldElement, host: HTMLElement, onPoi
     const cs = getComputedStyle(mf);
     const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 4;
     const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + 4;
-    mf.style.minWidth = `max(var(--field-min-width, 240px), ${(r.widthPt / sizePt) * emPx + padX}px)`;
-    mf.style.minHeight = `${(r.heightPt / sizePt) * emPx + padY}px`;
+    // In em, so the field keeps fitting the picture when the zoom changes the font size.
+    mf.style.minWidth = `max(var(--field-min-width, 240px), calc(${(r.widthPt / sizePt).toFixed(4)}em + ${padX}px))`;
+    mf.style.minHeight = `calc(${(r.heightPt / sizePt).toFixed(4)}em + ${padY}px)`;
     // Placed now (the field's new size is laid out on reading it), and again after the paint.
     refresh();
     requestAnimationFrame(refresh);

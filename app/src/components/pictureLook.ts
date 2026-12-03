@@ -213,7 +213,8 @@ export function buildMap(model: Model, leaves: PictureLeaf[]): PictureMap {
 export function caretAt(map: PictureMap, pos: number, fallbackH: number): { x: number; y: number; h: number } | null {
   const a = map.model.atoms[pos];
   if (!a) return null;
-  const span = (r: Rect | undefined) => (r ? { y: r.y, h: Math.max(r.h, fallbackH * 0.6) } : null);
+  // One line tall, as a text caret: after something taller (a matrix, an integral with limits) it is centred on it.
+  const span = (r: Rect | undefined) => (r ? (r.h > fallbackH * 1.3 ? { y: r.y + r.h / 2 - fallbackH * 0.6, h: fallbackH * 1.2 } : { y: r.y, h: Math.max(r.h, fallbackH * 0.6) }) : null);
   if (a.type === "first") {
     // Start of a branch: left of what follows in it, else the branch's place inside its parent.
     const list = siblings(a);

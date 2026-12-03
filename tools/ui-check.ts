@@ -507,7 +507,9 @@ const BIG = {
       const sc = document.querySelector(".canvas-scroll") as HTMLElement;
       const mf = document.querySelector("math-field") as HTMLElement;
       const scr = sc.getBoundingClientRect();
-      const caret = (mf.shadowRoot?.querySelector(".ML__caret, .ML__text-caret") as HTMLElement | null)?.getBoundingClientRect();
+      // The caret the user sees: the picture look's (MathLive's own is invisible then), else MathLive's.
+      const shown = document.querySelector(".picture-look-caret") as HTMLElement | null;
+      const caret = (shown && shown.style.display === "block" ? shown : (mf.shadowRoot?.querySelector(".ML__caret, .ML__text-caret") as HTMLElement | null))?.getBoundingClientRect();
       const caretInView = !caret || (caret.left >= scr.left - 2 && caret.right <= scr.right + 2 && caret.top >= scr.top - 2 && caret.bottom <= scr.bottom + 2);
       const fieldW = mf.scrollWidth;
       const fieldH = mf.scrollHeight;
