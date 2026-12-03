@@ -4,7 +4,7 @@ Updated at the end of every round. Public repository: generic content only. Earl
 
 ## Latest round — 0.1.189 (editor looks like Word; Limits and scripts; two markers in a row)
 
-**Stable: 0.1.183.** **Test channel:** 0.1.189 — CI pending. 0.1.185–0.1.187 failed the UI check and 0.1.188 the type check (fixed below; none published); 0.1.184 (shortcut probe) was not promoted either, and 0.1.189 includes it. **Gate (unchanged):** core self-test `RESULT: PASS`, the 4 manual checks, then Promote.
+**Stable: 0.1.183.** **Test channel:** 0.1.189 — CI passed (run 47170545431). 0.1.185–0.1.187 failed the UI check and 0.1.188 the type check (fixed below; none published); 0.1.184 (shortcut probe) was not promoted either, and 0.1.189 includes it. **Gate (unchanged):** core self-test `RESULT: PASS`, the 4 manual checks, then Promote.
 
 **Built:**
 - **Editor looks like Word:** the visual editor draws the equation with the picture renderer (`app/src/components/pictureLook*.ts`), so fonts, large operators and limits, arrows over adjacent letters, accent length/weight and binary-operator spacing are the Word picture's. MathLive types underneath (invisible); caret, selection, clicks, drag-select, tooltips and the right-click menu are mapped onto the picture. Settings → Editing → "Editor looks like Word" switches back. Display only: stored LaTeX and Word output unchanged.
