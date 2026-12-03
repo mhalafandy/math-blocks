@@ -923,12 +923,19 @@ const BIG = {
     "\\oint_{C} \\vec{F}\\cdot d\\vec{r} + \\lim_{t \\to 0} g(t)",
     "\\vec{\\mathbf{a}}\\vec{\\mathbf{b}} + \\overrightarrow{AB} + \\hat{x}_2 \\dot{q}^2",
     "a - b + c \\times d = -e \\pm f",
+    "\\vec{b}_1^2 + x_{i}^{2} + \\overrightharpoon{\\mathbf{v}}_{0}",
   ];
+  // Also with "Limits and scripts" set to Compact in the document style: the editor follows it as the picture does.
+  for (const compact of [false, true])
   for (const display of [true, false]) {
     for (const l of EQUATIONS) {
       const r = await page.evaluate(
-        async ({ l, display }) => {
+        async ({ l, display, compact }) => {
           const m = await import("/src/lib/store.ts" as string);
+          const ds = await import("/src/lib/docStyle.ts" as string);
+          const lsd = await import("/src/components/LimitsScriptsDialog.tsx" as string);
+          const style = lsd.withLimitsScripts(ds.activeStyle(), compact ? lsd.COMPACT_LIMITS_SCRIPTS : null);
+          m.useApp.setState({ docStyle: { document: "ui-check", name: "ui-check", style, stored: true, history: [] } });
           m.useApp.getState().setDisplay(display);
           m.useApp.getState().setLatex(l, "external");
           await new Promise((res) => setTimeout(res, 700));
@@ -964,7 +971,7 @@ const BIG = {
           const look = document.querySelector("math-field")?.getAttribute("data-look");
           return { editor, picture, look };
         },
-        { l, display },
+        { l, display, compact },
       );
       let same = !!r.editor && !!r.picture && r.editor.length === r.picture.length;
       let worst = 0;
@@ -974,7 +981,7 @@ const BIG = {
           worst = Math.max(worst, Math.abs(e[0]! - p[0]!), Math.abs(e[1]! - p[1]!));
           if (e[2] !== p[2]) same = false;
         });
-      check(r.look === "picture" && same && worst <= 1, `editor = Word picture (${display ? "display" : "inline"}) ${l}: ${r.editor?.length ?? 0} vs ${r.picture?.length ?? 0} pieces, largest offset ${(worst / 1000).toFixed(3)} em`);
+      check(r.look === "picture" && same && worst <= 1, `editor = Word picture (${display ? "display" : "inline"}${compact ? ", Compact limits and scripts" : ""}) ${l}: ${r.editor?.length ?? 0} vs ${r.picture?.length ?? 0} pieces, largest offset ${(worst / 1000).toFixed(3)} em`);
     }
   }
   await page.evaluate(async () => (await import("/src/lib/store.ts" as string)).useApp.getState().setDisplay(true));

@@ -88,6 +88,114 @@ export function largeOperatorFont(style: Pick<MathStyle, "global"> | undefined, 
  */
 export const NEW_STYLE_LARGE_OPERATORS: Pick<MathStyleGlobal, "largeOperators" | "largeOperatorGroups"> = { largeOperators: "stix-two", largeOperatorGroups: { contour: "xits" } };
 
+/** Groups of large operators whose limits are placed alike (contour integrals count as integrals). */
+export type LimitGroup = "integrals" | "sums" | "others";
+export const LIMIT_GROUPS: readonly LimitGroup[] = ["integrals", "sums", "others"];
+export const limitGroupOf = (op: string): LimitGroup => {
+  const g = largeOperatorGroup(op);
+  return g === "integrals" || g === "contour" ? "integrals" : g;
+};
+
+/** Where one group's limits sit. Shifts and gaps in em, added to the standard placement (0 = standard). */
+export interface OperatorLimits {
+  display: "beside" | "aboveBelow";
+  inline: "beside" | "aboveBelow";
+  /** Horizontal shift of the lower / upper limit (+ away from the operator, − toward it). */
+  lowerShift: number;
+  upperShift: number;
+  /** Extra vertical gap between the operator and the lower / upper limit (− closer). */
+  lowerGap: number;
+  upperGap: number;
+}
+
+/** Ordinary sub- and superscripts. */
+export interface ScriptPlacement {
+  /** Subscript drop and superscript raise as factors (1 = standard). */
+  subDrop: number;
+  supRaise: number;
+  /** Extra horizontal gap after the base letter, em. */
+  gap: number;
+  /** Extra horizontal shift after a letter with an accent over it (arrow, harpoon, hat…), em. */
+  accentShift: number;
+  /** Script and second-level script size, relative to the base. */
+  size: number;
+  size2: number;
+}
+
+/** Limits and scripts (Settings → Appearance): part of the document style. */
+export interface LimitsScripts {
+  preset: "default" | "compact" | "custom";
+  limits: Record<LimitGroup, OperatorLimits>;
+  scripts: ScriptPlacement;
+}
+
+const STANDARD_LIMITS = (aboveBelowInDisplay: boolean): OperatorLimits => ({ display: aboveBelowInDisplay ? "aboveBelow" : "beside", inline: "beside", lowerShift: 0, upperShift: 0, lowerGap: 0, upperGap: 0 });
+
+/** The standard placement: what equations were drawn with before this setting (sizes as the Classic style's). */
+export const DEFAULT_LIMITS_SCRIPTS: LimitsScripts = {
+  preset: "default",
+  limits: { integrals: STANDARD_LIMITS(false), sums: STANDARD_LIMITS(true), others: STANDARD_LIMITS(true) },
+  scripts: { subDrop: 1, supRaise: 1, gap: 0, accentShift: 0, size: 0.58, size2: 0.42 },
+};
+
+/** Compact: limits close to the operator (an integral's tucked in under its slant), scripts tight. */
+export const COMPACT_LIMITS_SCRIPTS: LimitsScripts = {
+  preset: "compact",
+  limits: {
+    integrals: { ...STANDARD_LIMITS(false), lowerShift: -0.08, upperShift: -0.04, lowerGap: -0.08, upperGap: -0.06 },
+    sums: { ...STANDARD_LIMITS(true), lowerGap: -0.06, upperGap: -0.06 },
+    others: { ...STANDARD_LIMITS(true), lowerGap: -0.06, upperGap: -0.06 },
+  },
+  scripts: { subDrop: 0.85, supRaise: 0.9, gap: -0.02, accentShift: 0, size: 0.58, size2: 0.42 },
+};
+
+export const LIMITS_SCRIPTS_PRESETS = { default: DEFAULT_LIMITS_SCRIPTS, compact: COMPACT_LIMITS_SCRIPTS } as const;
+
+const num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
+
+/** Limits and scripts from a stored value; anything missing or out of range takes the standard value. */
+export function readLimitsScripts(raw: unknown): LimitsScripts | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const o = raw as Record<string, unknown>;
+  const D = DEFAULT_LIMITS_SCRIPTS;
+  const limits = {} as Record<LimitGroup, OperatorLimits>;
+  const L = (o.limits && typeof o.limits === "object" ? o.limits : {}) as Record<string, Record<string, unknown> | undefined>;
+  for (const g of LIMIT_GROUPS) {
+    const x = L[g] ?? {};
+    const d = D.limits[g];
+    const place = (v: unknown, dv: OperatorLimits["display"]) => (v === "beside" || v === "aboveBelow" ? v : dv);
+    limits[g] = {
+      display: place(x.display, d.display),
+      inline: place(x.inline, d.inline),
+      lowerShift: num(x.lowerShift, -1, 1, 0),
+      upperShift: num(x.upperShift, -1, 1, 0),
+      lowerGap: num(x.lowerGap, -0.5, 1, 0),
+      upperGap: num(x.upperGap, -0.5, 1, 0),
+    };
+  }
+  const s = (o.scripts && typeof o.scripts === "object" ? o.scripts : {}) as Record<string, unknown>;
+  const scripts: ScriptPlacement = {
+    subDrop: num(s.subDrop, 0.3, 2, 1),
+    supRaise: num(s.supRaise, 0.3, 2, 1),
+    gap: num(s.gap, -0.2, 0.5, 0),
+    accentShift: num(s.accentShift, -0.3, 0.5, 0),
+    size: num(s.size, 0.4, 1, D.scripts.size),
+    size2: num(s.size2, 0.3, 1, D.scripts.size2),
+  };
+  const preset = o.preset === "default" || o.preset === "compact" || o.preset === "custom" ? o.preset : "custom";
+  return { preset, limits, scripts };
+}
+
+/** True when it draws exactly as the standard placement (the preset's name aside). */
+export function isStandardLimitsScripts(ls: LimitsScripts | undefined): boolean {
+  if (!ls) return true;
+  const { preset: _p, ...a } = ls;
+  const { preset: _q, ...b } = DEFAULT_LIMITS_SCRIPTS;
+  void _p;
+  void _q;
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
 export interface MathStyleGlobal {
   /** A bold base's index letters: drawn regular ("base") or bold too ("scripts"). */
   boldScope: "base" | "scripts";
@@ -103,6 +211,8 @@ export interface MathStyleGlobal {
   largeOperators?: LargeOperatorFont;
   /** Per group (integrals, contour integrals, sums and products, others): a font that replaces largeOperators. */
   largeOperatorGroups?: Partial<Record<LargeOperatorGroup, LargeOperatorFont>>;
+  /** Where limits and scripts sit (absent: the standard placement, as before this setting). */
+  limitsScripts?: LimitsScripts;
 }
 
 /** A document's style (v2: the kinds model). Stored in the document; v1 styles are migrated on reading. */
@@ -371,6 +481,10 @@ export function normalizeStyle(raw: unknown, fallback: MathStyle = DEFAULT_STYLE
     for (const [k, v] of Object.entries(g.largeOperatorGroups as Record<string, unknown>)) if ((LARGE_OPERATOR_GROUPS as readonly string[]).includes(k) && typeof v === "string" && LARGE_OPERATOR_FONTS.includes(v)) groups[k as LargeOperatorGroup] = v as LargeOperatorFont;
     if (Object.keys(groups).length) out.global.largeOperatorGroups = groups;
   }
+  // Limits and scripts: only what the stored style says (absent: the standard placement).
+  delete out.global.limitsScripts;
+  const ls = readLimitsScripts(g.limitsScripts);
+  if (ls) out.global.limitsScripts = ls;
   if (typeof g.sizePt === "number" && g.sizePt >= 6 && g.sizePt <= 72) out.global.sizePt = g.sizePt;
   if (typeof o.preset === "string") out.preset = o.preset;
   if (typeof o.presetName === "string") out.presetName = o.presetName;
@@ -443,6 +557,9 @@ export function styleHash(style: MathStyle): string {
   // Only what differs from the current font (documents drawn before keep their fingerprint).
   const ops = LARGE_OPERATOR_GROUPS.map((grp) => [grp, largeOperatorFont(style, grp === "integrals" ? "∫" : grp === "contour" ? "∮" : grp === "sums" ? "∑" : "⋃")] as const).filter(([, f]) => f !== "current");
   if (ops.length) parts.push({ largeOperators: Object.fromEntries(ops) });
+  // Limits and scripts: only when they draw differently from the standard placement.
+  const ls = style.global.limitsScripts;
+  if (ls && !isStandardLimitsScripts(ls)) parts.push({ limitsScripts: { limits: ls.limits, scripts: ls.scripts } });
   const others = otherRules(style);
   if (others.length) parts.push(others.map((r) => [r.text, r.sub ?? "", r.kind, r.when?.bold ?? null, r.when?.where ?? "anywhere"]));
   const s = JSON.stringify(parts);

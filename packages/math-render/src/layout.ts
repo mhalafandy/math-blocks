@@ -3,7 +3,7 @@
  * width/height/depth in em, glyphs from the text fonts (Times) or the math font (STIX Two Math).
  */
 import type { MathNode, MathVariant, Row } from "@mathblocks/math-core";
-import { expandNotation, largeOperatorFont, styleAst, styleNotation, looksOf, type Looks, type MathStyle, type NotationProfile } from "@mathblocks/math-core";
+import { expandNotation, largeOperatorFont, limitGroupOf, styleAst, styleNotation, looksOf, type LimitsScripts, type Looks, type MathStyle, type NotationProfile, type OperatorLimits } from "@mathblocks/math-core";
 import { charGlyph, glyphName, namedGlyph, symbolGlyph, type FontSet, type GlyphInfo } from "./fonts";
 import type { Font } from "opentype.js";
 import type { RenderStyle } from "./style";
@@ -133,6 +133,8 @@ interface Ctx {
   look?: Pick<Looks, "functions" | "text" | "accentsFollowBold">;
   /** The large operator's font (document style, per group), when it is not the current one. */
   bigOp?: (op: string) => Font | undefined;
+  /** Limits and scripts (document style), when the style sets them; absent: the standard placement. */
+  ls?: LimitsScripts;
 }
 
 const script = (c: Ctx): Ctx => ({
@@ -534,6 +536,7 @@ function fraction(n: Extract<MathNode, { kind: "fraction" }>, c0: Ctx): Box {
 
 function scripts(base: Box, sub: Row | undefined, sup: Row | undefined, c: Ctx): Box {
   const sc = script(c);
+  const sp = c.ls?.scripts;
   const st = c.st;
   const subB = sub ? layoutRow(sub, sc) : null;
   const supB = sup ? layoutRow(sup, sc) : null;
@@ -551,16 +554,22 @@ function scripts(base: Box, sub: Row | undefined, sup: Row | undefined, c: Ctx):
       down += extra / 2;
     }
   }
+  if (sp) {
+    up *= sp.supRaise;
+    down *= sp.subDrop;
+  }
   const gx = st.scriptGap * c.s;
+  // Document style: extra gap after the base, and after a letter with an accent over it (scriptH marks one).
+  const extra = sp ? (sp.gap + (base.scriptH !== undefined ? sp.accentShift : 0)) * c.s : 0;
   const parts = [{ box: base, x: 0, y: 0 }];
   let w = base.w;
   if (supB) {
-    const x = base.w + (base.overhang ?? 0) + gx;
+    const x = base.w + (base.overhang ?? 0) + gx + extra;
     parts.push({ box: supB, x, y: up });
     w = Math.max(w, x + supB.w);
   }
   if (subB) {
-    const x = base.w + gx * 0.5;
+    const x = base.w + gx * 0.5 + extra;
     parts.push({ box: subB, x, y: -down });
     w = Math.max(w, x + subB.w);
   }
@@ -580,15 +589,15 @@ function prescripts(baseRow: Row, sub: Row | undefined, sup: Row | undefined, c:
 }
 
 /** Limits centred above and below a base (sums in display, lim). */
-function underOver(base: Box, sub: Row | undefined, sup: Row | undefined, c: Ctx): Box {
+function underOver(base: Box, sub: Row | undefined, sup: Row | undefined, c: Ctx, lim?: OperatorLimits): Box {
   const sc = script(c);
   const subB = sub ? layoutRow(sub, sc) : null;
   const supB = sup ? layoutRow(sup, sc) : null;
   const gap = c.st.limitGap * c.s;
   const w = Math.max(base.w, subB?.w ?? 0, supB?.w ?? 0);
   const parts = [{ box: base, x: (w - base.w) / 2, y: 0 }];
-  if (supB) parts.push({ box: supB, x: (w - supB.w) / 2, y: base.h + gap + supB.d });
-  if (subB) parts.push({ box: subB, x: (w - subB.w) / 2, y: -(base.d + gap + subB.h) });
+  if (supB) parts.push({ box: supB, x: (w - supB.w) / 2 + (lim?.upperShift ?? 0) * c.s, y: base.h + gap + supB.d + (lim?.upperGap ?? 0) * c.s });
+  if (subB) parts.push({ box: subB, x: (w - subB.w) / 2 + (lim?.lowerShift ?? 0) * c.s, y: -(base.d + gap + subB.h + (lim?.lowerGap ?? 0) * c.s) });
   return combine(parts, w);
 }
 
@@ -628,8 +637,11 @@ function nary(op: string, sub: Row | undefined, sup: Row | undefined, limits: "a
   const opBox = leaf(glyphBox(g, size), op);
   const dy = a - ((g.h - g.d) / 2) * size;
   const centred: Box = { ...opBox, h: opBox.h + dy, d: opBox.d - dy, items: shift(opBox.items, 0, dy) };
-  const under = limits === "limits" || (limits === "auto" && !integral && c.display);
-  if (under) return underOver(centred, sub, sup, c);
+  // Document style: each group's placement (display / inline), shifts and gaps; an explicit limits or nolimits in the LaTeX wins.
+  const lim = c.ls?.limits[limitGroupOf(op)];
+  const auto = lim ? (c.display ? lim.display : lim.inline) === "aboveBelow" : !integral && c.display;
+  const under = limits === "limits" || (limits === "auto" && auto);
+  if (under) return underOver(centred, sub, sup, c, lim);
   if (!sub && !sup) return centred;
   // Side limits; integrals are slanted, so the lower limit tucks in under the bottom.
   const sc = script(c);
@@ -639,14 +651,14 @@ function nary(op: string, sub: Row | undefined, sup: Row | undefined, limits: "a
   let w = centred.w;
   const gx = c.st.scriptGap * c.s;
   if (supB) {
-    const x = (integral ? g.xMax * size + 0.03 * c.s : centred.w) + gx;
-    const y = centred.h - supB.h * 0.75;
+    const x = (integral ? g.xMax * size + 0.03 * c.s : centred.w) + gx + (lim?.upperShift ?? 0) * c.s;
+    const y = centred.h - supB.h * 0.75 + (lim?.upperGap ?? 0) * c.s;
     parts.push({ box: supB, x, y });
     w = Math.max(w, x + supB.w);
   }
   if (subB) {
-    const x = (integral ? centred.w * 0.55 : centred.w) + gx;
-    const y = -centred.d + subB.d * 0.5;
+    const x = (integral ? centred.w * 0.55 : centred.w) + gx + (lim?.lowerShift ?? 0) * c.s;
+    const y = -centred.d + subB.d * 0.5 - (lim?.lowerGap ?? 0) * c.s;
     parts.push({ box: subB, x, y });
     w = Math.max(w, x + subB.w);
   }
@@ -1178,7 +1190,10 @@ export function layout(root: Row, o: LayoutOptions): Box {
     const which = largeOperatorFont(ms, op);
     return which !== "current" ? o.fonts.bigOps?.[which] : undefined;
   };
-  return layoutRow(root, { fonts: o.fonts, st: o.style, s: 1, display: o.display, level: 0, used: o.used, look: ms ? looksOf(ms) : undefined, bigOp });
+  // Limits and scripts (document style): script sizes go into the style; placement is read where it applies.
+  const ls = ms?.global.limitsScripts;
+  const st = ls ? { ...o.style, scriptScale: ls.scripts.size, scriptScriptScale: ls.scripts.size2 } : o.style;
+  return layoutRow(root, { fonts: o.fonts, st, s: 1, display: o.display, level: 0, used: o.used, look: ms ? looksOf(ms) : undefined, bigOp, ls });
 }
 
 // Re-exported for tests.

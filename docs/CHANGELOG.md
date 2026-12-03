@@ -25,6 +25,11 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
 - `connector-protocol`: JSON-RPC protocol v1 between app and connector.
 - GitHub Actions: tests on Linux; Windows build of the installer and connector.
 
+### Added — editor looks like Word; Limits and scripts
+- The visual editor is drawn by the picture renderer (WYSIWYG with the Word picture); setting to switch back.
+- Document style: Limits and scripts (operator limits per group, sub/superscript placement and sizes), presets Default and Compact.
+- Convert LaTeX: a new `mbnumbering` marker after a hidden one hides only its own paragraph.
+
 ### Added — soak test
 - Ctrl+K "Soak test…": 1000 seeded random operations on two documents, checked against a model every 25.
 

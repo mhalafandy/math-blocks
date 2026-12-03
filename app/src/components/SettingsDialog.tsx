@@ -9,6 +9,8 @@ import { kindSnippetPrefix, PREFIX_CHARS, setKindSnippetPrefix } from "../lib/sn
 import { askConfirm, ModalInline } from "./Dialogs";
 import { BenchmarkPage } from "./Benchmark";
 import { AccentsDialog, useAccents } from "./AccentsDialog";
+import { LimitsScriptsDialog, limitsPresetOf, useLimitsScripts, withLimitsScripts } from "./LimitsScriptsDialog";
+import { COMPACT_LIMITS_SCRIPTS, DEFAULT_LIMITS_SCRIPTS } from "@mathblocks/math-core";
 import { NotationSettings, useNotationSettings } from "./NotationSettings";
 import { SnippetsDialog, useSnippets } from "./SnippetsDialog";
 import { RecognitionDialog, useRecognition } from "./RecognitionDialog";
@@ -37,6 +39,7 @@ interface Detail {
 }
 const DETAILS: Partial<Record<SettingsPage, Detail>> = {
   docstyle: { group: "Appearance", title: "Document style", body: () => <DocumentStyleDialog />, dialog: { isOpen: () => useDocumentStyle.getState().open, open: () => void openDocumentStyleHere(), close: () => useDocumentStyle.getState().set({ open: false }), subscribe: (f) => useDocumentStyle.subscribe(f) } },
+  limits: { group: "Appearance", title: "Limits and scripts: fine-tune", body: () => <LimitsScriptsDialog />, dialog: { isOpen: () => useLimitsScripts.getState().open, open: () => useLimitsScripts.getState().set(true), close: () => useLimitsScripts.getState().set(false), subscribe: (f) => useLimitsScripts.subscribe(f) } },
   accents: { group: "Appearance", title: "Accents: fine-tune", body: () => <AccentsDialog />, dialog: { isOpen: () => useAccents.getState().open, open: () => useAccents.getState().set(true), close: () => useAccents.getState().set(false), subscribe: (f) => useAccents.subscribe(f) } },
   kinds: { group: "Notation", title: "Notation kinds", body: () => <NotationSettings />, dialog: { isOpen: () => useNotationSettings.getState().open, open: () => useNotationSettings.getState().set(true, useNotationSettings.getState().kind), close: () => useNotationSettings.getState().set(false), subscribe: (f) => useNotationSettings.subscribe(f) } },
   symbollist: { group: "Notation", title: "List of symbols: table layout", body: () => <SymbolListPage /> },
@@ -69,6 +72,7 @@ const OPTIONS: { id: string; page: SettingsPage; label: string; keys: string }[]
   { id: "docstyle", page: "word", label: "Document style", keys: "document style italic upright presets rules check" },
   { id: "bigops", page: "word", label: "Large operators font", keys: "large operators integral sum stix xits latin modern symbol" },
   { id: "accents", page: "word", label: "Accents", keys: "accents harpoon arrow hat stroke length" },
+  { id: "limits", page: "word", label: "Limits and scripts", keys: "limits subscript superscript index integral sum operator compact placement script size" },
   { id: "kinds", page: "numbering", label: "Notation kinds", keys: "kinds vector matrix frame dyadic tensor notation preset" },
   { id: "rotation", page: "numbering", label: "Rotation notation", keys: "rotation matrix direction cosine attitude quaternion convention collection" },
   { id: "physvec", page: "numbering", label: "Physical vectors", keys: "physical vectors harpoon arrow bold" },
@@ -198,6 +202,20 @@ function AppearancePage({ go }: { go: (p: SettingsPage) => void }) {
             onChange={(v) => v !== "custom" && s.setPrefs({ accentRules: v === "thin" ? MATHTYPE_ACCENTS : DEFAULT_ACCENTS })}
           />
           <button onClick={() => go("accents")}>Fine-tune…</button>
+        </Row>
+      </Section>
+      <Section id="limits" title="Limits and scripts" purpose="Where operator limits and sub/superscripts sit (part of the document style: the editor and the Word pictures follow it).">
+        <Row id="limits" label="Preset" hint="Default: the standard placement. Compact: limits close to the operator, scripts tight. Fine-tune sets each group and the scripts; Save and redraw applies it to the document." preview={<Drawn latex={"\\int_{V} x^2\\,dV + \\sum_{i=1}^{n} \\vec{b}_i^2"} mathStyle={style} display />}>
+          <Select
+            label="Limits and scripts preset"
+            value={limitsPresetOf(style.global.limitsScripts)}
+            options={[["default", "Default"], ["compact", "Compact"], ...(limitsPresetOf(style.global.limitsScripts) === "custom" ? ([["custom", "Custom"]] as [string, string][]) : [])]}
+            onChange={(v) => v !== "custom" && run(async () => (await import("../lib/docStyle")).saveDocumentStyle(withLimitsScripts(style, v === "compact" ? COMPACT_LIMITS_SCRIPTS : DEFAULT_LIMITS_SCRIPTS)))}
+          />
+          <button onClick={() => go("limits")}>Fine-tune…</button>
+          <button disabled={!style.global.limitsScripts} title="Back to the standard placement (the setting is removed from the style)" onClick={() => run(async () => (await import("../lib/docStyle")).saveDocumentStyle(withLimitsScripts(style, null)))}>
+            Reset
+          </button>
         </Row>
       </Section>
     </>

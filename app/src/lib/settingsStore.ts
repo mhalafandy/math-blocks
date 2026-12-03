@@ -6,7 +6,7 @@ import { create } from "zustand";
  * from anywhere opens this window at its page. The floating editor asks the main window to open it.
  */
 
-export type SettingsPage = "word" | "docstyle" | "kinds" | "accents" | "numbering" | "snippets" | "palette" | "editor" | "connection" | "wordKeys" | "backups" | "updates" | "recognition" | "benchmark" | "symbollist" | "advanced";
+export type SettingsPage = "word" | "docstyle" | "kinds" | "accents" | "limits" | "numbering" | "snippets" | "palette" | "editor" | "connection" | "wordKeys" | "backups" | "updates" | "recognition" | "benchmark" | "symbollist" | "advanced";
 
 /** `focus`: an option to scroll to and highlight (a search result), e.g. "look". */
 export const useSettings = create<{ open: boolean; page: SettingsPage; focus: string | null; set: (s: Partial<{ open: boolean; page: SettingsPage; focus: string | null }>) => void }>((set) => ({

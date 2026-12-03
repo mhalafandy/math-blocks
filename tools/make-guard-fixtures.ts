@@ -319,6 +319,11 @@ const twice = (...eqs: Tok[]): Tok[] => [t("The energy "), ...eqs, t(" is conser
 make("gen-remove-duplicate", "Repair (Check document): the second of two identical equations side by side removed", twice(eq, eq), twice(eq));
 make("gen-remove-duplicate-text", "Repair (Check document) that also removed a letter after the equation (must be caught)", twice(eq, eq), twice(eq).map((x) => (x.k === "t" && x.text === " is conserved." ? t(" s conserved.") : x)), "changed");
 make("gen-convert-latex-footnote", "Convert LaTeX with a footnote mark in the main text", withNote(latex("$x$")), withNote(eq));
+// Document style → Limits and scripts changed: every equation is drawn again (same place, number and references);
+// the style itself goes in the document's style part, not in the text.
+const restyled = (inline: Tok, display: Tok): Tok[] => [t("With "), inline, t(" the integral is"), t(P), t("\t"), display, t("\t"), number("(2.1.1)"), t(P), t("By "), refLinked("_MBEq_2_1_1", "(2.1.1)"), t(" it holds."), t(P)];
+make("gen-style-limits-scripts", "Apply document style (Limits and scripts): inline and numbered equations drawn again", restyled(eqReplaced, eqReplaced), restyled(eq, eq));
+make("gen-style-limits-scripts-text", "Apply document style that also changed a letter in the text (must be caught)", restyled(eqReplaced, eqReplaced), restyled(eq, eq).map((x) => (x.k === "t" && x.text === " it holds." ? t(" it hold.") : x)), "changed");
 
 const dir = new URL("../connector-word/tests/guard-fixtures/", import.meta.url);
 mkdirSync(dir, { recursive: true });
