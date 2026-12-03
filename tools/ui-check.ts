@@ -900,7 +900,9 @@ const BIG = {
   const pinned = page.locator(".pinned-block").first();
   check((await pinned.count()) === 1, "a block pinned to Quick access shows there (its tile)");
   if (await pinned.count()) {
-    await page.locator("math-field").click();
+    // Where a user clicks: the picture over the field when the editor is drawn as Word gets it, else the field.
+    const look = page.locator(".picture-look:visible");
+    await ((await look.count()) ? look : page.locator("math-field")).click();
     await pinned.click();
     await page.waitForTimeout(500);
     const v = await page.evaluate(() => (document.querySelector("math-field") as unknown as { value: string }).value);
