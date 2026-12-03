@@ -948,7 +948,7 @@ const BIG = {
           const pieces = (root: Element | null) => {
             if (!root) return null;
             const out: [number, number, number][] = [];
-            for (const el of root.querySelectorAll("path, rect")) {
+            for (const el of Array.from(root.querySelectorAll("path, rect"))) {
               if (el.tagName === "rect") {
                 out.push([Number(el.getAttribute("x")), Number(el.getAttribute("y")), Number(el.getAttribute("width"))]);
                 continue;
