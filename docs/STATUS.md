@@ -2,29 +2,25 @@
 
 Updated at the end of every round. Public repository: generic content only. Earlier rounds: `docs/status-archive/`.
 
-## Latest round — 0.1.189 (editor looks like Word; Limits and scripts; two markers in a row)
+## Latest round — 0.1.190 (linked copies updated in chapter files not open in Word)
 
-**Stable: 0.1.183.** **Test channel:** 0.1.189 — CI passed (run 47170545431). 0.1.185–0.1.187 failed the UI check and 0.1.188 the type check (fixed below; none published); 0.1.184 (shortcut probe) was not promoted either, and 0.1.189 includes it. **Gate (unchanged):** core self-test `RESULT: PASS`, the 4 manual checks, then Promote.
+**Stable: 0.1.183.** **Test channel:** 0.1.190 — CI: pending (pushed, checked once after the run). 0.1.189 (CI passed, not promoted yet) is included. **Gate (unchanged):** core self-test `RESULT: PASS`, the 4 manual checks, then Promote.
 
 **Built:**
-- **Editor looks like Word:** the visual editor draws the equation with the picture renderer (`app/src/components/pictureLook*.ts`), so fonts, large operators and limits, arrows over adjacent letters, accent length/weight and binary-operator spacing are the Word picture's. MathLive types underneath (invisible); caret, selection, clicks, drag-select, tooltips and the right-click menu are mapped onto the picture. Settings → Editing → "Editor looks like Word" switches back. Display only: stored LaTeX and Word output unchanged.
-- **Limits and scripts** (Settings → Appearance, next to Accents; part of the document style): per group (integrals incl. contour, sums/products, others) limits beside or above/below for display and inline, shift and gap for each limit; subscript drop, superscript raise, gap after the base, extra shift after an accented letter, script and second-level sizes. Presets Default and Compact (Custom when fine-tuned), Fine-tune… with live preview, Reset. Absent in older documents: standard placement, same style fingerprint. `\limits`/`\nolimits` in the LaTeX still win.
-- **Convert LaTeX:** a new `\mbnumbering` after a hidden marker hides only its own paragraph (`OwnParagraph`); new self-test step "two markers in a row".
-- **Fixes from the UI check (0.1.186–0.1.189):** the editor picture's size follows the zoom (Fit works); the caret is one line tall and scrolls into view while typing (only while the editor has focus); Limits and scripts "Reset" shows only when the style has the setting; ui-check clicks the editor through the picture and can run the editor-vs-picture comparison (`__name` defined in that page too). Local UI check (Edge): 297 passed.
-- **Tests:** unit tests (character matching, Limits and scripts reading/fingerprint/placement); guard fixtures `gen-style-limits-scripts(-text)`; ui-check "editor = Word picture" for 6 generic equations × display/inline × Default/Compact (every glyph within 0.001 em). Local: JS 697 passed (2 files need the Linux font, CI only), Rust 17, guard tests pass.
+- **Update closed chapter files** (Ctrl+K → Check all chapter files): "Linked equations out of date" now has **Update** per row and **Update all**. A chapter open in Word is updated through Word (undoable there); a closed one on disk: a copy goes to the backups folder first (`<name> <time>.docx`, pruned like the add-in's), then the file is patched and written back by rename. Copies edited in Word since MathBlocks wrote them: asked (Replace, or leave as they are). Drawn in the chapter's own stored style. "Open" stays beside Update. Decision D-027.
+- **docx patcher** (`packages/ooxml/src/docxPatch.ts`): finds an equation by its ID; a content control keeps its properties and gets the new equation inside; a Classic picture/object run is replaced, its new parts added under new names, unused old parts removed; registry rewritten (created if missing). Rust: `document_backup`.
+- **Tests:** ooxml patcher (4), closed-chapter plan/patch (3: out-of-date copies replaced, edited copy kept or replaced, text unchanged, registry version, nothing written once up to date), Rust backup name check. New core self-test step "closed chapter file" (real Word: 3 linked copies — object, native, numbered object — saved, closed, updated on disk, reopened: same text and number, every copy reads as the new version, registry version 2). Local: JS 704 passed (2 files need the Linux font, CI only), Rust 18, connector tests pass. No guard fixture: the add-in writes nothing new (closed files don't go through it; the text-unchanged check is in the unit test and the self-test step).
 
 **Needs the owner's PC:**
-- Core self-test on 0.1.189 (`RESULT: PASS`; new step in "Convert LaTeX: interchange convention document"), the 4 manual checks, then Promote.
-- Manual look: type the generic example `\vec{\mathbf{A}}_1 = \int_{V} \left( x^2 \vec{\mathbf{1}} - \vec{\mathbf{u}}\,\vec{\mathbf{u}} \right) dV` in display: the editor and the Word preview should look the same. Click between letters, drag-select, Backspace, arrows: the caret should sit where expected.
-- Try Limits and scripts → Compact, then Fine-tune → Save and redraw on a test document.
+- Core self-test on 0.1.190 (`RESULT: PASS`; new section "Chapter file not open in Word"), the 4 manual checks, then Promote. Still open from 0.1.189: the editor look and Limits and scripts manual tries.
+- Manual: on generic test chapters (copies, not the thesis), change a linked library equation, close a chapter, Check all chapter files → Update; reopen it in Word. Settings → open backups folder shows the copy.
 
 **Open:**
-- Not matchable exactly: the caret, selection and empty-slot box are drawn by the editor over the picture; caret placement in constructs whose characters cannot be matched to MathLive's falls back to the nearest matched character. Kind colour hints in the editor (dashed outline on hover) are not drawn in the picture look; the tooltip still works.
+- Symbol renames in closed chapter files: not included (linked copies only, as decided).
+- A chapter that Word has open but MathBlocks is not connected to: the write is refused (file in use) after the backup is made; the message says to close it.
 - Seen once in the browser test: the quick-style bar stayed visible after opening Settings. Not checked whether this is new.
 
-**Details:** how the editor gets there — the picture renderer records each character's box (`RenderResult.leaves`); MathLive's atoms are put in the renderer's reading order and matched by character (longest common subsequence); MathLive's `getElementInfo`/`getOffsetFromPoint` return picture places, so existing code (tooltips, placeholders, drops, menu) works unchanged. Restyling MathLive was rejected: TeX metrics, accents as font glyphs, no settings for limits or scripts.
-
-**Screenshots:** none committed (generic preview checks only).
+**Screenshots:** none (dialog needs files from disk; no browser preview).
 
 **Local tools:** GitHub CLI 2.106.0 installed and signed in (`C:\Program Files\GitHub CLI\gh.exe`), so Promote and CI checks can run from here.
 

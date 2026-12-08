@@ -499,3 +499,29 @@ top-level mode that a field never leaves again. Long equations overflowed the li
   (greedy, before + − or a relation outside brackets and fractions) that the user confirms. No
   automatic shrinking, ever.
 
+
+
+## D-027 — Linked copies in closed chapter files are updated in place, after a backup
+
+**Status:** Accepted (M11)
+
+**Context.** D-020 left closed documents to be updated when next opened. A thesis kept as one file
+per chapter has most chapters closed at any time, and the thesis check already lists their
+out-of-date linked copies.
+
+**Decision.**
+- Update / Update all in the thesis check writes the library version into those copies. A chapter
+  open in Word is updated through Word (as saving a library version does, undoable there); a closed
+  one is changed on disk: read, patched, written back with a rename (never half-written).
+- Before writing, the file is copied to the backups folder (`<name> <time>.docx`, pruned like the
+  add-in's backups). No copy is left beside it (unlike MathType conversion, D-021): the change is
+  limited to the listed equations, and the backup is one click away (Settings).
+- Only the listed equations change (`packages/ooxml/src/docxPatch.ts`): a content control keeps its
+  properties and gets the new equation inside; a Classic picture or object run is replaced, its old
+  parts removed when unused, the new ones added under new names. The registry is rewritten. The
+  chapter's stored style is used for drawing.
+- Copies edited in Word since MathBlocks wrote them are asked about (Replace, or leave as they are).
+
+**Limitations.** Word is not involved for closed files, so nothing is undoable there except through
+the backup; the file is refused while Word (or anything else) holds it open. Only linked copies, not
+symbol renames.

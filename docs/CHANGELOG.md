@@ -834,6 +834,8 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
 - Definition check (used before defined, never defined) and equation dependencies in the Symbols tab.
 - Thesis check across all chapter files (read from disk): notation, definitions, outdated linked
   copies, unconverted MathType; list of symbols for the whole thesis.
+- Chapter files not open in Word: Update / Update all in the thesis check writes the library version
+  into out-of-date linked copies on disk (backup copy first; chapters open in Word go through Word).
 - Derivation lines: Ctrl+Shift+Enter adds an aligned line starting from the last right-hand side.
 
 ### Added (recognition, snippets, consistency)

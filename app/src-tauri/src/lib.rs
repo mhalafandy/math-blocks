@@ -79,6 +79,7 @@ pub fn run() {
             documents::document_write,
             documents::document_open,
             documents::backups_open,
+            documents::document_backup,
             documents::export_write,
             documents::system_font,
             documents::connector_log

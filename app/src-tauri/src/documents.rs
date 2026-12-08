@@ -90,17 +90,75 @@ pub fn document_open(path: String) -> Result<(), String> {
     Ok(())
 }
 
-/// Opens the folder with the automatic document backups (%LOCALAPPDATA%\MathBlocks\backups).
+/// The automatic document backups folder (%LOCALAPPDATA%\MathBlocks\backups), created if missing.
+fn backups_dir() -> Result<std::path::PathBuf, String> {
+    let base = std::env::var("LOCALAPPDATA").map_err(|_| "LOCALAPPDATA is not set".to_string())?;
+    let dir = Path::new(&base).join("MathBlocks").join("backups");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir)
+}
+
+/// Opens the folder with the automatic document backups.
 #[tauri::command]
 pub fn backups_open() -> Result<String, String> {
-    let base = std::env::var("LOCALAPPDATA").map_err(|_| "LOCALAPPDATA is not set".to_string())?;
-    let dir = std::path::Path::new(&base).join("MathBlocks").join("backups");
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let dir = backups_dir()?;
     #[cfg(windows)]
     {
         std::process::Command::new("explorer").arg(&dir).spawn().map_err(|e| e.to_string())?;
     }
     Ok(dir.to_string_lossy().into_owned())
+}
+
+/// "2026-12-09 14-05-33": the time a backup was made, as the add-in names its backups.
+fn valid_stamp(s: &str) -> bool {
+    let b = s.as_bytes();
+    b.len() == 19
+        && b.iter().enumerate().all(|(i, c)| match i {
+            4 | 7 | 13 | 16 => *c == b'-',
+            10 => *c == b' ',
+            _ => c.is_ascii_digit(),
+        })
+}
+
+/// Copies a document into the backups folder before the app changes it on disk (chapter files not open in
+/// Word). `stamp` is the local time from the app. Returns the backup's path.
+#[tauri::command]
+pub fn document_backup(path: String, stamp: String) -> Result<String, String> {
+    check_docx(&path)?;
+    if !valid_stamp(&stamp) {
+        return Err("Invalid backup time".into());
+    }
+    let p = Path::new(&path);
+    let stem = p.file_stem().and_then(|s| s.to_str()).ok_or("Invalid file name")?.to_string();
+    let ext = p.extension().and_then(|s| s.to_str()).unwrap_or("docx").to_ascii_lowercase();
+    let dir = backups_dir()?;
+    let target = dir.join(format!("{stem} {stamp}.{ext}"));
+    std::fs::copy(&path, &target).map_err(|e| format!("Could not back up {path}: {e}"))?;
+    prune_backups(&dir, &stem, &ext);
+    Ok(target.to_string_lossy().into_owned())
+}
+
+/// Keeps a document's newest 20 backups and every backup younger than 30 days (as the add-in does).
+fn prune_backups(dir: &Path, stem: &str, ext: &str) {
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    let prefix = format!("{stem} ");
+    let suffix = format!(".{ext}");
+    let mut files: Vec<(std::time::SystemTime, std::path::PathBuf)> = entries
+        .filter_map(|e| e.ok())
+        .filter(|e| {
+            let n = e.file_name().to_string_lossy().into_owned();
+            n.len() == prefix.len() + 19 + suffix.len() && n.starts_with(&prefix) && n.ends_with(&suffix) && valid_stamp(&n[prefix.len()..prefix.len() + 19])
+        })
+        .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
+        .collect();
+    files.sort_by(|a, b| b.0.cmp(&a.0));
+    let month = std::time::Duration::from_secs(30 * 24 * 3600);
+    for (i, (time, path)) in files.iter().enumerate() {
+        let young = time.elapsed().map(|d| d < month).unwrap_or(true);
+        if i >= 20 && !young {
+            let _ = std::fs::remove_file(path);
+        }
+    }
 }
 
 fn urlencoding_decode(s: &str) -> String {
@@ -137,6 +195,13 @@ mod tests {
         assert!(check_docx("C:\\a\\Thesis.DOCX").is_ok());
         assert!(check_docx("C:\\a\\old.doc").unwrap_err().contains("Save As"));
         assert!(check_docx("C:\\Windows\\system.ini").is_err());
+    }
+
+    #[test]
+    fn backup_stamps() {
+        assert!(valid_stamp("2026-12-09 14-05-33"));
+        assert!(!valid_stamp("2026-12-09 14:05:33"));
+        assert!(!valid_stamp("../../x"));
     }
 
     #[test]

@@ -1612,6 +1612,58 @@ async function runWordSelfTestSections(o: { full?: boolean }): Promise<string | 
       check("your own styles are as before the test", JSON.stringify(sp.myStyles().map((p) => p.id)) === JSON.stringify(mineBefore));
     });
 
+    section = "Chapter file not open in Word: linked copies updated on disk";
+    await step("closed chapter file", async () => {
+      if (!(await import("./connector")).isDesktop()) return check("closed chapter file", null, "desktop only");
+      const { formatTag, newInstanceId, parseRegistry } = await import("@mathblocks/ooxml");
+      const { readRegistry, writeRegistry } = await import("./linking");
+      const { contentOfWord } = await import("./linkPlan");
+      const { updateChapters } = await import("./closedUpdate");
+      const { chapterOf } = await import("./thesis");
+      const { toBase64 } = await import("./render");
+      const { invoke } = await import("@tauri-apps/api/core");
+      // A generic library equation (not the user's library): version 1 is in the chapter, version 2 is new.
+      const block = { id: "SELFTESTCLOSED01", name: "Self-test force", latex: "F=m\\ddot{x}", display: false, currentVersion: 2 } as import("./library/types").Equation;
+      const tags = [0, 1, 2].map(() => formatTag({ blockId: block.id, instanceId: newInstanceId() }));
+      await smoke("newDocument");
+      await smoke("typeText", { text: "Chapter text with a linked equation " });
+      for (const [i, look] of (["classic", "native"] as const).entries()) {
+        const { flatOpc } = await buildInsertion("F=ma", false, profile, tags[i], look);
+        await connector.request("insertEquation", { flatOpc, tag: tags[i]!, display: false, undoLabel: "Insert equation" }, SLOW);
+        await smoke("typeText", { text: i === 0 ? " and a native one " : " in the text." });
+      }
+      await smoke("newParagraph");
+      const { flatOpc: numberedOpc } = await buildInsertion("F=ma", true, profile, tags[2], "classic");
+      await connector.request("insertEquation", { flatOpc: numberedOpc, tag: tags[2]!, display: true, undoLabel: "Insert equation" }, SLOW);
+      await number(tags[2]!, "F=ma");
+      const reg = await readRegistry();
+      reg.blocks[block.id] = { id: block.id, name: block.name, version: 1, latex: "F=ma", display: false };
+      await writeRegistry(undefined, reg);
+      const before = await snap();
+      const saved = (await smoke("save", { file: "closed chapter test.docx" })) as { path: string; name: string };
+      await smoke("closeDocument", { name: saved.name, save: false });
+
+      const outcomes = await updateChapters([chapterOf(saved.path)], [block]);
+      const o = outcomes[0]!;
+      check("the closed chapter's 3 linked copies are updated on disk (not through Word)", o.replaced === 3 && !o.viaWord && !o.error, `${o.replaced} replaced${o.viaWord ? ", through Word" : ""}${o.error ? `; ${o.error}` : ""}`);
+
+      const bytes = new Uint8Array(await invoke<ArrayBuffer>("document_read", { path: saved.path }));
+      const re = await smoke("openDocx", { file: "closed chapter test (reopened).docx", base64: toBase64(bytes) });
+      try {
+        const after = await snap();
+        check("Word opens the updated file with the same text (number included)", after.plain === before.plain, after.plain === before.plain ? "text unchanged" : `before: ${before.plain.slice(0, 120)} | after: ${after.plain.slice(0, 120)}`);
+        const listed = await connector.request("listInstances", { includeContent: true }, SLOW);
+        const mine = (listed.documents.find((d) => d.name === re.name)?.instances ?? []).filter((i) => tags.includes(i.tag));
+        const want = serializeLatex(parseLatex(block.latex).root);
+        const read = mine.map((i) => contentOfWord(i.flatOpc ?? "")?.latex ?? "unreadable");
+        check("Word reads every copy as the new version", mine.length === 3 && read.every((l) => l === want), read.join(" | ") || "no copies found");
+        const reg2 = parseRegistry((await connector.request("getRegistry", { document: re.fullName as string })).xml);
+        check("the file's registry holds version 2", reg2.blocks[block.id]?.version === 2 && reg2.blocks[block.id]?.latex === block.latex, JSON.stringify(reg2.blocks[block.id] ?? null));
+      } finally {
+        await smoke("closeDocument", { name: re.name as string, save: false });
+      }
+    });
+
     section = "Two documents open: no operation changes which one is in front";
     await step("two documents", async () => {
       const ds = await import("./docStyle");

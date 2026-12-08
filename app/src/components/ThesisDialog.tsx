@@ -69,13 +69,42 @@ export function ThesisDialog() {
     }
   };
 
+  /** Writes the library's current version into the out-of-date linked copies (one chapter, or all). */
+  const updateOutdated = async (only?: string) => {
+    if (!report) return;
+    const lib = useLibrary.getState();
+    const rows = report.outdated.filter((o) => !only || o.equation.chapter === only);
+    const names = [...new Set(rows.map((o) => o.equation.chapter))];
+    const targets = chapters.filter((c) => names.includes(c.name));
+    const blocks = lib.equations.filter((q) => rows.some((o) => o.equation.blockId === q.id));
+    if (!targets.length || !blocks.length) return;
+    setBusy(true);
+    const progress = beginProgress("Updating linked equations", { total: targets.length });
+    let outcomes: Awaited<ReturnType<typeof import("../lib/closedUpdate").updateChapters>> = [];
+    try {
+      const { updateChapters } = await import("../lib/closedUpdate");
+      outcomes = await updateChapters(targets, blocks, (i, name) => progress.update(i, targets.length, name));
+    } finally {
+      progress.end();
+      setBusy(false);
+    }
+    const replaced = outcomes.reduce((n, o) => n + o.replaced, 0);
+    const kept = outcomes.reduce((n, o) => n + o.kept, 0);
+    const failed = outcomes.filter((o) => o.error);
+    const notify = useApp.getState().notify;
+    const keptNote = kept ? ` (${kept} edited in Word left as they are)` : "";
+    if (failed.length) notify(failed.map((o) => `${o.chapter.name}: ${o.error}`).join("\n"), "error");
+    else notify(`Updated ${replaced} linked cop${replaced === 1 ? "y" : "ies"} in ${outcomes.length} chapter${outcomes.length === 1 ? "" : "s"}${keptNote}. Files changed on disk were copied to the backups folder first.`);
+    await check();
+  };
+
   const openChapter = (c: Chapter | string) => void invoke("document_open", { path: typeof c === "string" ? c : c.path }).catch((e: unknown) => useApp.getState().notify(String(e), "error"));
   const pathOf = (e: ChapterEquation) => chapters.find((c) => c.name === e.chapter)?.path ?? "";
 
   return (
     <Modal title="Check all chapter files" onClose={close} width={860}>
       <div className="form thesis">
-        <p className="hint">Add the chapter files of the document (one Word file per chapter). They are read as last saved, whether open in Word or not; nothing is changed.</p>
+        <p className="hint">Add the chapter files of the document (one Word file per chapter). They are read as last saved, whether open in Word or not; nothing is changed unless you choose Update.</p>
         <ul className="thesis-chapters">
           {chapters.map((c, i) => {
             const r = report?.reads.find((x) => x.chapter.path === c.path);
@@ -155,15 +184,25 @@ export function ThesisDialog() {
               </div>
             ))}
 
-            <h4>Linked equations out of date {report.outdated.length ? `(${report.outdated.length})` : "✓"}</h4>
+            <h4>
+              Linked equations out of date {report.outdated.length ? `(${report.outdated.length})` : "✓"}
+              {report.outdated.length > 1 && (
+                <button className="ghost" disabled={busy} onClick={() => void updateOutdated()} title="Writes the library version into every out-of-date copy. Chapters open in Word are updated through Word; the others on disk, after a backup copy.">
+                  Update all
+                </button>
+              )}
+            </h4>
             {report.outdated.map((o) => (
               <div key={o.equation.tag + o.equation.chapter} className="thesis-def">
                 <span className="muted thesis-place">{placeOf(o.equation)}</span>
                 <MathPreview latex={o.equation.latex} />
                 <span aria-hidden>→</span>
                 <MathPreview latex={o.latest} />
-                <button className="ghost" onClick={() => openChapter(pathOf(o.equation))} title="MathBlocks offers to update it when the chapter opens">
-                  Open to update
+                <button className="ghost" disabled={busy} onClick={() => void updateOutdated(o.equation.chapter)} title="Writes the library version into this chapter's out-of-date copies (on disk after a backup copy, or through Word if the chapter is open)">
+                  Update
+                </button>
+                <button className="ghost" onClick={() => openChapter(pathOf(o.equation))}>
+                  Open
                 </button>
               </div>
             ))}
