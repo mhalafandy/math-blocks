@@ -4,7 +4,7 @@ Updated at the end of every round. Public repository: generic content only. Earl
 
 ## Latest round — 0.1.190 (linked copies updated in chapter files not open in Word)
 
-**Stable: 0.1.183.** **Test channel:** 0.1.190 — CI: pending (pushed, checked once after the run). 0.1.189 (CI passed, not promoted yet) is included. **Gate (unchanged):** core self-test `RESULT: PASS`, the 4 manual checks, then Promote.
+**Stable: 0.1.183.** **Test channel:** 0.1.190 — CI: passed (run 48163270945). 0.1.189 (CI passed, not promoted yet) is included. **Gate (unchanged):** core self-test `RESULT: PASS`, the 4 manual checks, then Promote.
 
 **Built:**
 - **Update closed chapter files** (Ctrl+K → Check all chapter files): "Linked equations out of date" now has **Update** per row and **Update all**. A chapter open in Word is updated through Word (undoable there); a closed one on disk: a copy goes to the backups folder first (`<name> <time>.docx`, pruned like the add-in's), then the file is patched and written back by rename. Copies edited in Word since MathBlocks wrote them: asked (Replace, or leave as they are). Drawn in the chapter's own stored style. "Open" stays beside Update. Decision D-027.
