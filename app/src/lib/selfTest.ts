@@ -49,7 +49,7 @@ const PASTE_MODES = ["ctrlV", "keepSource", "merge", "pictureEmf", "picturePng",
 const MUST_KEEP = new Set(["ctrlV", "keepSource", "merge"]);
 
 export const MANUAL_CHECKS = [
-  "The test documents are saved in this folder and closed: open 'self-test A.docx' for the checks below.",
+  "The test documents are saved in this folder and closed: open 'objects test.docx' for the checks below (its Classic equations; 'self-test A.docx' has equations only after a full run).",
   "Right-click a Classic equation (now an embedded object): only the floating editor opens on it, no Word menu; edit it and Apply — it stays an object (simple frame) with the new content.",
   "Right-click a native Word equation: only the floating editor, no Word menu.",
   "Double-click a Classic equation: MathBlocks opens it for editing (no prompt); Update in Word replaces it, still an object.",
@@ -85,6 +85,7 @@ const CORE_SECTIONS = new Set([
   "Reference links: Ctrl+click in Word, a link in the PDF",
   "Two documents open: no operation changes which one is in front",
   "Convert LaTeX: interchange convention document",
+  "Chapter file not open in Word: linked copies updated on disk",
   "Window activations",
   "Saved test documents",
 ]);
@@ -2330,6 +2331,8 @@ async function runWordSelfTestSections(o: { full?: boolean }): Promise<string | 
     closedDocs = (await smoke("closeTestDocuments").catch(() => null)) as typeof closedDocs;
     await smoke("guardFixtures", { on: false }).catch(() => undefined);
     await smoke("end").catch(() => undefined);
+    // The conversion steps' report is about the test documents, now closed: it is not left open in the app.
+    (await import("./convertMathType")).useConversion.getState().set({ report: null });
   }
 
   const fails = checks.filter((c) => c.status === "FAIL").length;

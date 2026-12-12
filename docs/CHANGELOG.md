@@ -64,6 +64,14 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
 - Self-test: follows references as Ctrl+click does (Go To the bookmark); finds the equation's number at the right
   margin in the PDF; records guard fixtures from every guarded operation.
 
+### Fixed — app window and self-test (tested on the owner's PC)
+- Closing the MathBlocks window quits the app. Before, the hidden floating editor and preview windows kept it
+  running without a main window: starting it again or Word's Open MathBlocks showed nothing, and a downloaded
+  update never installed.
+- The core self-test now runs "Chapter file not open in Word" (it writes chapter files on disk; it was only in
+  the full run). The manual checks point to 'objects test.docx' (its Classic equations); 'self-test A.docx' has
+  equations only after a full run. The MathType conversion report from the test steps is closed at the end.
+
 ### Fixed — new lines in the editor
 - Enter in a display equation: the caret is drawn on the new, empty line (at the alignment point, or centred),
   instead of jumping back to the first line, so new lines can be seen and typed into again. On a centred line

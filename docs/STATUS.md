@@ -2,23 +2,26 @@
 
 Updated at the end of every round. Public repository: generic content only. Earlier rounds: `docs/status-archive/`.
 
-## Latest round — 0.1.191 (editor: new lines again)
+## Latest round — 0.1.192 (tested on the owner's PC: self-test, manual checks, closed-chapter Update)
 
-**Stable: 0.1.183.** **Test channel:** 0.1.191 — CI: passed (run 48962313251). 0.1.189 and 0.1.190 (CI passed, not promoted yet) are included. **Gate (unchanged):** core self-test `RESULT: PASS`, the 4 manual checks, then Promote.
+**Stable: 0.1.183.** **Test channel:** 0.1.192 — CI: pending. 0.1.191 CI passed (run 48962313251). **Gate:** core self-test `RESULT: PASS`, the manual checks, then Promote.
 
-**Fixed (tested in the browser preview on this PC):**
-- **Enter makes a new line you can see:** the new line is empty, so the editor picture (0.1.189) drew nothing there and its caret jumped back to the first line; Enter looked dead. The caret is now drawn on the empty line: at the alignment point (aligned at =) or centred (lines without a relation), one line pitch per row.
-- **Centred lines:** after Enter on a line without a relation, MathLive left the caret after the whole equation, so typing went outside it (`…\end{gathered}c`). The caret is put back in the new line.
-- **Style bar:** no longer pops up at the start of an empty line.
-- **Tests:** caret on an empty line (unit), ui-check "editor, Enter (aligned at = / centred lines)": caret on the new line, typed text lands there. Local: JS 705 passed (2 files need the Linux font, CI only), type checks clean, the new ui-check case passes.
+**Run on this PC with 0.1.191 (app and add-in):**
+- Core self-test: `RESULT: PASS`, 341 checks, 0 failed (report 2026-12-12 13.44.19).
+- Manual checks on a copy of 'objects test.docx': right-click → only the floating editor, edit + Apply stays an object ✓; double-click → opens in MathBlocks, Update in Word replaces it, still an object ✓; drag to another line moves only the equation, one Ctrl+Z restores ✓. **Drag to another document: not done** (Word's cross-window drag does not take simulated mouse input) — owner.
+- Enter in the floating editor (0.1.191): new line, caret on it, text lands there; Apply gives a two-line object ✓.
+- Closed-chapter Update: generic chapter with 2 linked copies, library version changed, chapter closed → Check all chapter files lists both → Update all → backup in the backups folder, Word reopens it cleanly, text unchanged, both copies new, still objects ✓.
 
-**Needs the owner's PC:**
-- Try Enter in the installed app (and in the floating editor from Word): type, Enter, type on the new line; Enter after `=` and on a line without `=`.
-- Still open: core self-test on 0.1.190/0.1.191, the 4 manual checks, the 0.1.190 manual Update on test chapters, then Promote.
+**Fixed (found while testing):**
+- **Closing the window left a dead app:** the hidden floating editor and preview windows kept the process running without its main window; a second start and Word's Open MathBlocks showed nothing, and the downloaded update never installed. Closing the main window now quits.
+- **Core self-test skipped the closed-chapter section** (it was only in the full run); now in the core run.
+- **Manual checks pointed to 'self-test A.docx'**, which has no equations after a core run; now 'objects test.docx'.
+- **Conversion report left open** by the self-test: closed at the end of the run.
+- Local: JS 705 passed (2 files need the Linux font, CI only), type check clean, Rust 18.
 
-**Open:**
-- Not tested in the Tauri app or in Word here (browser preview only).
-- From 0.1.190: symbol renames in closed chapter files not included; a chapter open in Word without MathBlocks connected is refused (file in use).
+**Needs the owner's PC:** drag an equation into another document (the one manual check not done here). Then Promote 0.1.192 once its self-test passes (asks the owner first).
+
+**Open:** a test library equation "Update try (test)" was saved in the library for the Update try (delete it if not wanted).
 
 **Local tools:** GitHub CLI 2.106.0 installed and signed in (`C:\Program Files\GitHub CLI\gh.exe`), so Promote and CI checks can run from here.
 

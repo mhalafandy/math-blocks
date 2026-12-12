@@ -109,6 +109,15 @@ pub fn run() {
             }
             Ok(())
         })
+        // Closing the main window quits MathBlocks. The hidden floating editor and Word preview windows would
+        // otherwise keep the process alive with no main window: a second start, Word's Open MathBlocks and the
+        // Word shortcuts all need it, so nothing could bring the app back (and a downloaded update never installs).
+        .on_window_event(|window, event| {
+            if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+                use tauri::Manager;
+                window.app_handle().exit(0);
+            }
+        })
         .run(tauri::generate_context!())
         .expect("error while running MathBlocks");
 }
