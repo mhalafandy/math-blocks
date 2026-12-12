@@ -13,7 +13,9 @@ Updated at the end of every round. Public repository: generic content only. Earl
 **Fixed:**
 - **Self-test, closed chapter file:** the text check now compares the text around the native-look copy (the number and the rest of the text are still compared).
 
-**Needs the owner's PC:** core self-test on 0.1.193 (expected PASS), drag an equation into another document (the one manual check not done here), then Promote (asks the owner first).
+**Self-test 0.1.193 (this PC, app and add-in 0.1.193):** `RESULT: PASS`, 345 checks, 0 failed (report 2026-12-12 18.10.22); the closed-chapter section passes in full.
+
+**Needs the owner's PC:** drag an equation into another document (the one manual check not done here), then Promote 0.1.193 (asks the owner first).
 
 **Open:** a test library equation "Update try (test)" is in the library (delete it if not wanted).
 
