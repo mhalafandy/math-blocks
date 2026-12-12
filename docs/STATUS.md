@@ -4,7 +4,7 @@ Updated at the end of every round. Public repository: generic content only. Earl
 
 ## Latest round — 0.1.191 (editor: new lines again)
 
-**Stable: 0.1.183.** **Test channel:** 0.1.191 — CI: pending. 0.1.189 and 0.1.190 (CI passed, not promoted yet) are included. **Gate (unchanged):** core self-test `RESULT: PASS`, the 4 manual checks, then Promote.
+**Stable: 0.1.183.** **Test channel:** 0.1.191 — CI: passed (run 48962313251). 0.1.189 and 0.1.190 (CI passed, not promoted yet) are included. **Gate (unchanged):** core self-test `RESULT: PASS`, the 4 manual checks, then Promote.
 
 **Fixed (tested in the browser preview on this PC):**
 - **Enter makes a new line you can see:** the new line is empty, so the editor picture (0.1.189) drew nothing there and its caret jumped back to the first line; Enter looked dead. The caret is now drawn on the empty line: at the alignment point (aligned at =) or centred (lines without a relation), one line pitch per row.
