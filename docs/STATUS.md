@@ -2,22 +2,19 @@
 
 Updated at the end of every round. Public repository: generic content only. Earlier rounds: `docs/status-archive/`.
 
-## Latest round — 0.1.193 (self-test of 0.1.192 on the owner's PC)
+## Latest round — 0.1.194 (the editor's caret shows where typing goes)
 
-**Stable: 0.1.193** (promoted 2026-12-12, run 48992571252; previous 0.1.183). **Test channel:** 0.1.193 — CI: passed (run 48983267374). 0.1.192 CI passed (run 48965784792). **Gate:** core self-test `RESULT: PASS`, the manual checks, then Promote.
+**Stable: 0.1.193** (promoted 2026-12-12, run 48992571252). **Test channel:** 0.1.194 — CI: pending. **Gate:** core self-test `RESULT: PASS`, the manual checks, then Promote.
 
-**Run on this PC with 0.1.192 (app and add-in):**
-- Core self-test: 345 checks, 323 passed, **1 failed**, 21 information (report 2026-12-12 16.58.15). Everything else passed, including the new "Chapter file not open in Word" section: 3 linked copies replaced on disk, Word reads all three as the new version, the file's registry holds version 2.
-- The failure was in the test, not the app: "same text" compared the whole text, which includes the characters of the copy drawn as a native Word equation, and those change with the version as they should.
+**Built:**
+- **Caret size:** as tall as the text where it is, on its baseline: smaller in superscripts, subscripts and small fractions, back to the line's size after them; it follows into numerators, denominators, roots and brackets. The renderer now tells the editor each character's size.
+- **Empty slots:** a new denominator, a script opened with ^ or _, an empty root or bracket show a dotted box with the caret in it; clicking the box puts the caret there. Function arguments and multi-line lines unchanged.
+- **Fixed:** after typing ^ the caret was invisible until a character was typed (no redraw without an input event).
+- Tests: unit tests for caret size and empty slots; ui-check "editor caret" case (line 34 px, empty superscript 14.9, with a letter 19.7, back to 34). The Enter check now measures against the picture (it grows after Enter). Local: JS 709 passed (the 2 Linux-font files run in CI), type check clean.
 
-**Fixed:**
-- **Self-test, closed chapter file:** the text check now compares the text around the native-look copy (the number and the rest of the text are still compared).
+**Needs the owner's PC:** try typing in the editor: x^2, a fraction (numerator, then denominator), brackets with a subscript inside. The caret should shrink in scripts and come back after. Then the core self-test on 0.1.194 when convenient.
 
-**Self-test 0.1.193 (this PC, app and add-in 0.1.193):** `RESULT: PASS`, 345 checks, 0 failed (report 2026-12-12 18.10.22); the closed-chapter section passes in full.
-
-**Needs the owner's PC:** drag an equation into another document (the one manual check not done here) (0.1.193 is already on stable).
-
-**Open:** a test library equation "Update try (test)" is in the library (delete it if not wanted).
+**Open:** a test library equation "Update try (test)" is in the library (delete it if not wanted). An empty new line in a centred (gathered) equation draws no height, so its caret sits just below the picture (as before).
 
 **Local tools:** GitHub CLI 2.106.0 installed and signed in (`C:\Program Files\GitHub CLI\gh.exe`), so Promote and CI checks can run from here.
 

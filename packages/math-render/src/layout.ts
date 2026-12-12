@@ -20,7 +20,8 @@ export type Item =
 /**
  * The character a letter, symbol, big operator, delimiter or placeholder stands for, on the first item of its
  * box (not drawn): the editor maps its caret and clicks onto the picture with it. `lw`, `lh`, `ld`: the
- * character's box (width, height, depth in em), from the item's (x, y).
+ * character's box (width, height, depth in em), from the item's (x, y). `ls`: the size it is set at (1 = the
+ * equation's size; scripts smaller), for a caret as tall as the text there.
  */
 export interface Leaf {
   lx?: number;
@@ -28,11 +29,12 @@ export interface Leaf {
   lw?: number;
   lh?: number;
   ld?: number;
+  ls?: number;
 }
 
-function leaf(b: Box, ch: string): Box {
+function leaf(b: Box, ch: string, s: number): Box {
   const first = b.items[0];
-  if (first && first.ch === undefined) b.items[0] = { ...first, ch, lx: -first.x, lw: b.w, lh: b.h - first.y, ld: b.d + first.y };
+  if (first && first.ch === undefined) b.items[0] = { ...first, ch, lx: -first.x, lw: b.w, lh: b.h - first.y, ld: b.d + first.y, ls: s };
   return b;
 }
 
@@ -294,7 +296,7 @@ function placeholderBox(c: Ctx): Box {
 }
 
 function charBox(ch: string, face: FaceName, c: Ctx, variant?: MathVariant): Box {
-  return leaf(charBoxOf(ch, face, c, variant), ch);
+  return leaf(charBoxOf(ch, face, c, variant), ch, c.s);
 }
 
 function charBoxOf(ch: string, face: FaceName, c: Ctx, variant?: MathVariant): Box {
@@ -634,7 +636,7 @@ function nary(op: string, sub: Row | undefined, sup: Row | undefined, limits: "a
     if (big) g = big;
   }
   const a = axis(c);
-  const opBox = leaf(glyphBox(g, size), op);
+  const opBox = leaf(glyphBox(g, size), op, c.s);
   const dy = a - ((g.h - g.d) / 2) * size;
   const centred: Box = { ...opBox, h: opBox.h + dy, d: opBox.d - dy, items: shift(opBox.items, 0, dy) };
   // Document style: each group's placement (display / inline), shifts and gaps; an explicit limits or nolimits in the LaTeX wins.
@@ -688,7 +690,7 @@ function pileAxis(c: Ctx): number {
 
 /** A delimiter at least `size` tall (em, already scaled), centred on the axis (or on `centreAt`). */
 export function delimiter(ch: string, size: number, c: Ctx, centreAt?: number): Box {
-  return ch ? leaf(delimiterOf(ch, size, c, centreAt), ch) : empty(0.12 * c.s);
+  return ch ? leaf(delimiterOf(ch, size, c, centreAt), ch, c.s) : empty(0.12 * c.s);
 }
 
 function delimiterOf(ch: string, size: number, c: Ctx, centreAt?: number): Box {

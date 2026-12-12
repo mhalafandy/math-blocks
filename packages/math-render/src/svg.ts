@@ -65,6 +65,8 @@ export interface PictureLeaf {
   h: number;
   /** Baseline (SVG units, y down). */
   base: number;
+  /** The size it is set at (SVG units per em: the equation's size, smaller in scripts). */
+  size: number;
 }
 
 const U = 1000; // SVG units per em
@@ -194,7 +196,7 @@ export function renderSvg(root: Row, o: RenderOptions): RenderResult {
   for (const it of box.items) {
     if (it.ch !== undefined) {
       const lh = it.lh ?? 0;
-      leaves.push({ ch: it.ch, x: (it.x + (it.lx ?? 0) + m) * U, y: (h - it.y - lh) * U, w: (it.lw ?? 0) * U, h: (lh + (it.ld ?? 0)) * U, base: (h - it.y) * U });
+      leaves.push({ ch: it.ch, x: (it.x + (it.lx ?? 0) + m) * U, y: (h - it.y - lh) * U, w: (it.lw ?? 0) * U, h: (lh + (it.ld ?? 0)) * U, base: (h - it.y) * U, size: (it.ls ?? 1) * U });
     }
     if (it.k === "p") {
       const cmds: PathCmd[] = it.pts.map(([px, py], i) => ({ type: i ? "L" : "M", x: (it.x + px + m) * U, y: (h - it.y - py) * U }));

@@ -503,21 +503,47 @@ const BIG = {
       mf.executeCommand("moveToMathfieldEnd");
     }, latex);
     await page.waitForTimeout(800);
-    // The caret at the end of the first line, then after Enter: a line lower (the picture has padding, so not its box).
-    const caretTop = () =>
-      page.evaluate(() => {
-        const c = document.querySelector(".picture-look-caret") as HTMLElement | null;
-        return c && c.style.display === "block" ? c.getBoundingClientRect() : null;
-      });
-    const before = await caretTop();
+    // After Enter the picture is two lines tall (and centred again): the caret is in its lower half.
     await page.keyboard.press("Enter");
     await page.waitForTimeout(800);
-    const caret = await caretTop();
-    check(!!before && !!caret && caret.top >= before.top + before.height * 0.8, `editor, Enter (${name}): the caret is drawn on the new line`);
+    const at = await page.evaluate(() => {
+      const c = document.querySelector(".picture-look-caret") as HTMLElement | null;
+      const p = document.querySelector(".picture-look")!.getBoundingClientRect();
+      return c && c.style.display === "block" ? { mid: c.getBoundingClientRect().top + c.getBoundingClientRect().height / 2 - p.top, h: p.height } : null;
+    });
+    check(!!at && at.mid > at.h / 2, `editor, Enter (${name}): the caret is drawn on the new line (${at ? `${at.mid.toFixed(0)} of ${at.h.toFixed(0)} px` : "no caret"})`);
     await page.keyboard.type("c");
     await page.waitForTimeout(400);
     const value = await page.evaluate(() => (document.querySelector("math-field") as unknown as { value: string }).value);
     check(after.test(value), `editor, Enter (${name}): what is typed next goes on the new line (${value})`);
+  }
+  // The caret shows the level: smaller in a superscript (empty, then with a letter), the line's size after it.
+  {
+    const caretBox = () =>
+      page.evaluate(() => {
+        const c = document.querySelector(".picture-look-caret") as HTMLElement | null;
+        return c && c.style.display === "block" ? c.getBoundingClientRect().height : 0;
+      });
+    await page.evaluate(() => {
+      const mf = document.querySelector("math-field") as unknown as HTMLElement & { value: string; focus: () => void; executeCommand: (c: string) => void };
+      mf.value = "x";
+      mf.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true }));
+      mf.focus();
+      mf.executeCommand("moveToMathfieldEnd");
+    });
+    await page.waitForTimeout(800);
+    const line = await caretBox();
+    await page.keyboard.type("^");
+    await page.waitForTimeout(800);
+    const empty = await caretBox();
+    await page.keyboard.type("n");
+    await page.waitForTimeout(800);
+    const sup = await caretBox();
+    await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(800);
+    const back = await caretBox();
+    check(line > 0 && empty > 0 && empty < line * 0.85 && sup > 0 && sup < line * 0.85, `editor caret: smaller in a superscript (line ${line.toFixed(1)}, empty slot ${empty.toFixed(1)}, with n ${sup.toFixed(1)})`);
+    check(Math.abs(back - line) < 1, `editor caret: the line's size again after the superscript (${back.toFixed(1)} / ${line.toFixed(1)})`);
   }
   await ctx.close();
 }

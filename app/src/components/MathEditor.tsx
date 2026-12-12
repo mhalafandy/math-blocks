@@ -21,7 +21,7 @@ import { makeKindLatex, plainLatex } from "../lib/kindStyles";
 export { restoreEditorFocus } from "../lib/editorFocus";
 import { multlineFromEditor, multlineToEditor } from "../lib/multiline";
 import { useApp } from "../lib/store";
-import { modelOf } from "./pictureLook";
+import { fillEmptySlots, modelOf } from "./pictureLook";
 import { attachPictureLook, pictureCaretElement, PICTURE_LOOK_CSS, type PictureLook } from "./pictureLookView";
 import { activeNotation, useActiveNotation } from "../lib/docStyle";
 
@@ -43,7 +43,7 @@ async function editorPicture(mf: MathfieldElement) {
   const fonts = await render.loadFonts();
   const sizePt = st.equationSizePt || 12;
   try {
-    return { r: renderSvg(parseLatex(latex).root, { fonts, style: { ...render.classicStyle(), color: "currentColor" }, display: st.display, sizePt, mathStyle: ds.activeStyle() }), sizePt };
+    return { r: renderSvg(fillEmptySlots(parseLatex(latex).root), { fonts, style: { ...render.classicStyle(), color: "currentColor" }, display: st.display, sizePt, mathStyle: ds.activeStyle() }), sizePt };
   } catch {
     // Not drawable: MathLive's own look for it.
     return null;
@@ -780,8 +780,10 @@ export function MathEditor() {
     // The editor drawn as Word gets it (Settings → Editor → "Editor looks like Word").
     let look: PictureLook | null = host.current ? attachPictureLook(mf, host.current, () => setLastEditor("visual")) : null;
     let drawSeq = 0;
+    let drawnValue = "";
     const redraw = () => {
       const seq = ++drawSeq;
+      drawnValue = mf.value;
       // A timer, not the next frame: drawing does not wait for a paint (a hidden window still updates).
       setTimeout(() => {
         void editorPicture(mf).then((p) => {
@@ -792,6 +794,10 @@ export function MathEditor() {
     };
     redrawPicture = redraw;
     redraw();
+    // Some edits send no input event (^ or _ opening an empty script): drawn when the caret moves into them.
+    mf.addEventListener("selection-change", () => {
+      if (mf.value !== drawnValue) redraw();
+    });
     // Ready to type on launch (and in the floating editor when it opens).
     requestAnimationFrame(() => {
       if (!document.querySelector(".modal-backdrop") && (document.activeElement === document.body || !document.activeElement)) mf.focus();

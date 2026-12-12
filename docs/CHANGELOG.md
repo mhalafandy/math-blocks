@@ -74,6 +74,16 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
 - The self-test's closed-chapter "same text" check compares the text around the copy drawn as a native Word
   equation; that copy's own characters change with the version.
 
+### Changed — the editor's caret shows where typing goes
+- The caret is as tall as the text where it is, on that text's baseline: smaller in a superscript, subscript
+  or small fraction, back to the line's size after it; it follows into numerators, denominators, roots and
+  brackets.
+- Empty slots (a new denominator, a script just opened with ^ or _, an empty root or bracket) show a dotted
+  box with the caret in it; a click on the box puts the caret there. A function's argument and the lines of a
+  multi-line equation stay as they were.
+- Fixed: opening a superscript with ^ left the caret invisible until something was typed (the editor's
+  picture was not redrawn).
+
 ### Fixed — new lines in the editor
 - Enter in a display equation: the caret is drawn on the new, empty line (at the alignment point, or centred),
   instead of jumping back to the first line, so new lines can be seen and typed into again. On a centred line

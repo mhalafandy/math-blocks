@@ -114,6 +114,8 @@ function readingOrder(model: Model): { chars: MLChar[]; first: number[] } {
     for (const name of BRANCHES) {
       const list = a.branch(name);
       if (!list) continue;
+      // An empty slot (only its start): the editor's picture draws a placeholder there.
+      if (list.length === 1 && list[0]!.type === "first" && a.type !== "root") chars.push({ ch: "⬚", off: model.offsetOf(list[0]!), role: "own" });
       for (const c of list) {
         if (c.type === "first") lo = Math.min(lo, model.offsetOf(c));
         else lo = Math.min(lo, visit(c));
@@ -180,6 +182,8 @@ export interface PictureMap {
   /** For each picture leaf: the MathLive character it was matched to (or none). */
   leafChar: (MLChar | undefined)[];
   model: Model;
+  /** Each atom's baseline and size (SVG units), from its own character: where a caret next to it sits. */
+  font: ({ base: number; size: number } | undefined)[];
 }
 
 export function modelOf(mf: MathfieldElement): Model | null {
@@ -195,9 +199,13 @@ export function buildMap(model: Model, leaves: PictureLeaf[]): PictureMap {
   );
   const own: (Rect | undefined)[] = [];
   const leafChar: (MLChar | undefined)[] = leaves.map((_, j) => (match[j]! >= 0 ? chars[match[j]!] : undefined));
+  const font: PictureMap["font"] = [];
   leaves.forEach((l, j) => {
     const c = leafChar[j];
-    if (c) own[c.off] = union(own[c.off], l);
+    if (!c) return;
+    own[c.off] = union(own[c.off], l);
+    // Brackets stretch and move: the size and baseline of the text come from the other characters.
+    if (c.role === "own" && !font[c.off] && l.size > 0) font[c.off] = { base: l.base, size: l.size };
   });
   // Extent: an atom with all it contains (offsets first[off]…off, children before their parent).
   const extent: (Rect | undefined)[] = [];
@@ -206,15 +214,22 @@ export function buildMap(model: Model, leaves: PictureLeaf[]): PictureMap {
     for (let k = first[off] ?? off; k < off; k++) r = union(r, own[k]);
     extent[off] = r;
   }
-  return { own, extent, first, leaves, leafChar, model };
+  return { own, extent, first, leaves, leafChar, model, font };
 }
 
-/** Caret at MathLive offset `pos` (after the atom there), in SVG units: x and the vertical span. */
+/**
+ * Caret at MathLive offset `pos` (after the atom there), in SVG units: x and the vertical span.
+ *
+ * As tall as the text where it is, on that text's baseline: smaller in a script or a small fraction, back to the
+ * line's size after it, so the caret shows which level typing goes to.
+ */
 export function caretAt(map: PictureMap, pos: number, fallbackH: number): { x: number; y: number; h: number } | null {
   const a = map.model.atoms[pos];
   if (!a) return null;
-  // One line tall, as a text caret: after something taller (a matrix, an integral with limits) it is centred on it.
-  const span = (r: Rect | undefined) => (r ? (r.h > fallbackH * 1.3 ? { y: r.y + r.h / 2 - fallbackH * 0.6, h: fallbackH * 1.2 } : { y: r.y, h: Math.max(r.h, fallbackH * 0.6) }) : null);
+  const level = fontAt(map, a);
+  // Without a character at this level: one line tall, centred on something taller (a matrix, an integral with limits).
+  const span = (r: Rect | undefined) =>
+    level ? { y: level.base - 0.78 * level.size, h: level.size } : r ? (r.h > fallbackH * 1.3 ? { y: r.y + r.h / 2 - fallbackH * 0.6, h: fallbackH * 1.2 } : { y: r.y, h: Math.max(r.h, fallbackH * 0.6) }) : null;
   if (a.type === "first") {
     // Start of a branch: left of what follows in it, else the branch's place inside its parent.
     const list = siblings(a);
@@ -222,6 +237,9 @@ export function caretAt(map: PictureMap, pos: number, fallbackH: number): { x: n
     const nextOff = next ? map.model.offsetOf(next) : -1;
     const r = nextOff > 0 ? map.extent[nextOff] : undefined;
     if (r) return { x: r.x, ...span(r)! };
+    // An empty slot: in its placeholder.
+    const slot = map.own[pos];
+    if (slot) return { x: slot.x + slot.w * 0.2, y: slot.y - slot.h * 0.15, h: slot.h * 1.3 };
     const cell = emptyCellCaret(map, a, fallbackH);
     if (cell) return cell;
     const parent = a.parent;
@@ -234,6 +252,23 @@ export function caretAt(map: PictureMap, pos: number, fallbackH: number): { x: n
   if (r) return { x: r.x + r.w, ...span(r)! };
   // Nothing drawn for it (a space): after the previous atom.
   return pos > 0 ? caretAt(map, pos - 1, fallbackH) : null;
+}
+
+/** Baseline and size of the text at an atom's level: its own character, else the nearest one beside it in its branch. */
+function fontAt(map: PictureMap, a: Atom): { base: number; size: number } | undefined {
+  const at = map.model.offsetOf(a);
+  if (map.font[at]) return map.font[at];
+  const list = siblings(a);
+  if (!list) return undefined;
+  const i = list.indexOf(a);
+  for (let d = 1; d < list.length; d++)
+    for (const k of [i - d, i + d]) {
+      const b = list[k];
+      const f = b ? map.font[map.model.offsetOf(b)] : undefined;
+      if (f) return f;
+    }
+  // Only structures in this branch (a fraction alone in a numerator): their own levels say nothing about this one.
+  return undefined;
 }
 
 /** What is drawn of one cell of a multi-line equation (or matrix). */
@@ -325,12 +360,50 @@ export function offsetAt(map: PictureMap, x: number, y: number): number {
   if (best < 0) return map.model.atoms.length - 1;
   const l = map.leaves[best]!;
   const c = map.leafChar[best]!;
+  // An empty slot's placeholder: the caret goes into the slot.
+  if (map.model.atoms[c.off]?.type === "first") return c.off;
   const right = x > l.x + l.w / 2;
   const before = Math.max(0, (map.first[c.off] ?? c.off) - 1);
   if (c.role === "open") return right ? (map.first[c.off] ?? c.off) : before;
   if (c.role === "close") return right ? c.off : c.off - 1;
   // A letter with scripts or limits: right of it is inside them, so the end of the whole atom.
   return right ? c.off : before;
+}
+
+/** A slot node of the equation (a Row): its children. */
+type SlotRow = { kind: "row"; children: unknown[] };
+const isRow = (v: unknown): v is SlotRow => !!v && typeof v === "object" && (v as { kind?: string }).kind === "row" && Array.isArray((v as SlotRow).children);
+
+/**
+ * The equation as the editor draws it: every empty slot (a numerator, a script, a root, inside brackets) holds a
+ * placeholder, so there is something to type into and the caret has a place. Lines and cells of multi-line
+ * equations and matrices stay empty (a new line draws nothing). Changes `root` in place.
+ */
+export function fillEmptySlots<T>(root: T): T {
+  const visit = (node: unknown) => {
+    if (!node || typeof node !== "object") return;
+    if (isRow(node)) {
+      for (const c of node.children) visit(c);
+      return;
+    }
+    const kind = (node as { kind?: string }).kind;
+    for (const [key, v] of Object.entries(node as Record<string, unknown>)) {
+      // A function's argument is what follows it on the line (\sin alone has none): not a slot.
+      if (kind === "function" && key === "arg") {
+        visit(v);
+        continue;
+      }
+      const slots = isRow(v) ? [v] : Array.isArray(v) && v.every(isRow) ? (v as SlotRow[]) : [];
+      for (const r of slots) {
+        if (r.children.length === 0) r.children.push({ kind: "ident", text: "⬚" });
+        else visit(r);
+      }
+      // Grids (rows of cells): their cells' contents only.
+      if (Array.isArray(v) && !slots.length) for (const row of v) if (Array.isArray(row)) for (const cell of row) visit(cell);
+    }
+  };
+  visit(root);
+  return root;
 }
 
 /** The SVG with its glyphs in the text colour (the renderer writes the style's colour). */
