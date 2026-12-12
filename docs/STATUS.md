@@ -4,7 +4,7 @@ Updated at the end of every round. Public repository: generic content only. Earl
 
 ## Latest round — 0.1.192 (tested on the owner's PC: self-test, manual checks, closed-chapter Update)
 
-**Stable: 0.1.183.** **Test channel:** 0.1.192 — CI: pending. 0.1.191 CI passed (run 48962313251). **Gate:** core self-test `RESULT: PASS`, the manual checks, then Promote.
+**Stable: 0.1.183.** **Test channel:** 0.1.192 — CI: passed (run 48965784792). 0.1.191 CI passed (run 48962313251). **Gate:** core self-test `RESULT: PASS`, the manual checks, then Promote.
 
 **Run on this PC with 0.1.191 (app and add-in):**
 - Core self-test: `RESULT: PASS`, 341 checks, 0 failed (report 2026-12-12 13.44.19).
