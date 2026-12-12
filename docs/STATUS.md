@@ -4,7 +4,7 @@ Updated at the end of every round. Public repository: generic content only. Earl
 
 ## Latest round — 0.1.193 (self-test of 0.1.192 on the owner's PC)
 
-**Stable: 0.1.183.** **Test channel:** 0.1.193 — CI: passed (run 48983267374). 0.1.192 CI passed (run 48965784792). **Gate:** core self-test `RESULT: PASS`, the manual checks, then Promote.
+**Stable: 0.1.193** (promoted 2026-12-12, run 48992571252; previous 0.1.183). **Test channel:** 0.1.193 — CI: passed (run 48983267374). 0.1.192 CI passed (run 48965784792). **Gate:** core self-test `RESULT: PASS`, the manual checks, then Promote.
 
 **Run on this PC with 0.1.192 (app and add-in):**
 - Core self-test: 345 checks, 323 passed, **1 failed**, 21 information (report 2026-12-12 16.58.15). Everything else passed, including the new "Chapter file not open in Word" section: 3 linked copies replaced on disk, Word reads all three as the new version, the file's registry holds version 2.
@@ -15,7 +15,7 @@ Updated at the end of every round. Public repository: generic content only. Earl
 
 **Self-test 0.1.193 (this PC, app and add-in 0.1.193):** `RESULT: PASS`, 345 checks, 0 failed (report 2026-12-12 18.10.22); the closed-chapter section passes in full.
 
-**Needs the owner's PC:** drag an equation into another document (the one manual check not done here), then Promote 0.1.193 (asks the owner first).
+**Needs the owner's PC:** drag an equation into another document (the one manual check not done here) (0.1.193 is already on stable).
 
 **Open:** a test library equation "Update try (test)" is in the library (delete it if not wanted).
 
