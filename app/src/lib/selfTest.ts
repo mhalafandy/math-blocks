@@ -1652,7 +1652,10 @@ async function runWordSelfTestSections(o: { full?: boolean }): Promise<string | 
       const re = await smoke("openDocx", { file: "closed chapter test (reopened).docx", base64: toBase64(bytes) });
       try {
         const after = await snap();
-        check("Word opens the updated file with the same text (number included)", after.plain === before.plain, after.plain === before.plain ? "text unchanged" : `before: ${before.plain.slice(0, 120)} | after: ${after.plain.slice(0, 120)}`);
+        // The native-look copy's own characters are in the text and change with the version: compare the text around it.
+        const outside = (s: string) => s.replace(/ and a native one [\s\S]*? in the text\./, " and a native one … in the text.");
+        const same = outside(after.plain) === outside(before.plain);
+        check("Word opens the updated file with the same text (number included)", same, same ? "text unchanged" : `before: ${outside(before.plain).slice(0, 120)} | after: ${outside(after.plain).slice(0, 120)}`);
         const listed = await connector.request("listInstances", { includeContent: true }, SLOW);
         const mine = (listed.documents.find((d) => d.name === re.name)?.instances ?? []).filter((i) => tags.includes(i.tag));
         const want = serializeLatex(parseLatex(block.latex).root);

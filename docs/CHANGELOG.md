@@ -71,6 +71,8 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
 - The core self-test now runs "Chapter file not open in Word" (it writes chapter files on disk; it was only in
   the full run). The manual checks point to 'objects test.docx' (its Classic equations); 'self-test A.docx' has
   equations only after a full run. The MathType conversion report from the test steps is closed at the end.
+- The self-test's closed-chapter "same text" check compares the text around the copy drawn as a native Word
+  equation; that copy's own characters change with the version.
 
 ### Fixed — new lines in the editor
 - Enter in a display equation: the caret is drawn on the new, empty line (at the alignment point, or centred),
