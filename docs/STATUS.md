@@ -2,25 +2,23 @@
 
 Updated at the end of every round. Public repository: generic content only. Earlier rounds: `docs/status-archive/`.
 
-## Latest round — 0.1.190 (linked copies updated in chapter files not open in Word)
+## Latest round — 0.1.191 (editor: new lines again)
 
-**Stable: 0.1.183.** **Test channel:** 0.1.190 — CI: passed (run 48163270945). 0.1.189 (CI passed, not promoted yet) is included. **Gate (unchanged):** core self-test `RESULT: PASS`, the 4 manual checks, then Promote.
+**Stable: 0.1.183.** **Test channel:** 0.1.191 — CI: pending. 0.1.189 and 0.1.190 (CI passed, not promoted yet) are included. **Gate (unchanged):** core self-test `RESULT: PASS`, the 4 manual checks, then Promote.
 
-**Built:**
-- **Update closed chapter files** (Ctrl+K → Check all chapter files): "Linked equations out of date" now has **Update** per row and **Update all**. A chapter open in Word is updated through Word (undoable there); a closed one on disk: a copy goes to the backups folder first (`<name> <time>.docx`, pruned like the add-in's), then the file is patched and written back by rename. Copies edited in Word since MathBlocks wrote them: asked (Replace, or leave as they are). Drawn in the chapter's own stored style. "Open" stays beside Update. Decision D-027.
-- **docx patcher** (`packages/ooxml/src/docxPatch.ts`): finds an equation by its ID; a content control keeps its properties and gets the new equation inside; a Classic picture/object run is replaced, its new parts added under new names, unused old parts removed; registry rewritten (created if missing). Rust: `document_backup`.
-- **Tests:** ooxml patcher (4), closed-chapter plan/patch (3: out-of-date copies replaced, edited copy kept or replaced, text unchanged, registry version, nothing written once up to date), Rust backup name check. New core self-test step "closed chapter file" (real Word: 3 linked copies — object, native, numbered object — saved, closed, updated on disk, reopened: same text and number, every copy reads as the new version, registry version 2). Local: JS 704 passed (2 files need the Linux font, CI only), Rust 18, connector tests pass. No guard fixture: the add-in writes nothing new (closed files don't go through it; the text-unchanged check is in the unit test and the self-test step).
+**Fixed (tested in the browser preview on this PC):**
+- **Enter makes a new line you can see:** the new line is empty, so the editor picture (0.1.189) drew nothing there and its caret jumped back to the first line; Enter looked dead. The caret is now drawn on the empty line: at the alignment point (aligned at =) or centred (lines without a relation), one line pitch per row.
+- **Centred lines:** after Enter on a line without a relation, MathLive left the caret after the whole equation, so typing went outside it (`…\end{gathered}c`). The caret is put back in the new line.
+- **Style bar:** no longer pops up at the start of an empty line.
+- **Tests:** caret on an empty line (unit), ui-check "editor, Enter (aligned at = / centred lines)": caret on the new line, typed text lands there. Local: JS 705 passed (2 files need the Linux font, CI only), type checks clean, the new ui-check case passes.
 
 **Needs the owner's PC:**
-- Core self-test on 0.1.190 (`RESULT: PASS`; new section "Chapter file not open in Word"), the 4 manual checks, then Promote. Still open from 0.1.189: the editor look and Limits and scripts manual tries.
-- Manual: on generic test chapters (copies, not the thesis), change a linked library equation, close a chapter, Check all chapter files → Update; reopen it in Word. Settings → open backups folder shows the copy.
+- Try Enter in the installed app (and in the floating editor from Word): type, Enter, type on the new line; Enter after `=` and on a line without `=`.
+- Still open: core self-test on 0.1.190/0.1.191, the 4 manual checks, the 0.1.190 manual Update on test chapters, then Promote.
 
 **Open:**
-- Symbol renames in closed chapter files: not included (linked copies only, as decided).
-- A chapter that Word has open but MathBlocks is not connected to: the write is refused (file in use) after the backup is made; the message says to close it.
-- Seen once in the browser test: the quick-style bar stayed visible after opening Settings. Not checked whether this is new.
-
-**Screenshots:** none (dialog needs files from disk; no browser preview).
+- Not tested in the Tauri app or in Word here (browser preview only).
+- From 0.1.190: symbol renames in closed chapter files not included; a chapter open in Word without MathBlocks connected is refused (file in use).
 
 **Local tools:** GitHub CLI 2.106.0 installed and signed in (`C:\Program Files\GitHub CLI\gh.exe`), so Promote and CI checks can run from here.
 

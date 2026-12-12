@@ -64,6 +64,12 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
 - Self-test: follows references as Ctrl+click does (Go To the bookmark); finds the equation's number at the right
   margin in the PDF; records guard fixtures from every guarded operation.
 
+### Fixed — new lines in the editor
+- Enter in a display equation: the caret is drawn on the new, empty line (at the alignment point, or centred),
+  instead of jumping back to the first line, so new lines can be seen and typed into again. On a centred line
+  (gathered) the caret also stays in the new line; before, what was typed next went after the whole equation.
+- The quick-style bar no longer pops up at the start of an empty line (nothing there to style).
+
 ### Fixed — text guard and linked references
 - The text guard no longer mistakes linked references (`REF … \h`) for changed text: it leaves out every field by
   its range. Convert LaTeX, Convert numbering and Convert MathType with references were undone since 0.1.141.

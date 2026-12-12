@@ -21,6 +21,7 @@ import { makeKindLatex, plainLatex } from "../lib/kindStyles";
 export { restoreEditorFocus } from "../lib/editorFocus";
 import { multlineFromEditor, multlineToEditor } from "../lib/multiline";
 import { useApp } from "../lib/store";
+import { modelOf } from "./pictureLook";
 import { attachPictureLook, pictureCaretElement, PICTURE_LOOK_CSS, type PictureLook } from "./pictureLookView";
 import { activeNotation, useActiveNotation } from "../lib/docStyle";
 
@@ -373,7 +374,9 @@ function showQuickStyle(mf: MathfieldElement, now = false) {
       // Settings → Editing → Style bar off: never shown (the right-click menu has the same actions).
       if (!useApp.getState().quickStyleBar) return useQuickStyle.getState().at && useQuickStyle.getState().set({ at: null, kind: null });
       const focused = mf.matches(":focus-within") || document.activeElement === mf;
-      if (!focused || (mf.selectionIsCollapsed && mf.position === 0)) return useQuickStyle.getState().set({ at: null, kind: null });
+      // Nothing before the caret in its line or slot (the start of the equation, or of a new line after Enter): no bar.
+      const atStart = mf.selectionIsCollapsed && (mf.position === 0 || modelOf(mf)?.atoms[mf.position]?.type === "first");
+      if (!focused || atStart) return useQuickStyle.getState().set({ at: null, kind: null });
       const k = kindAt(mf as unknown as KindField);
       useQuickStyle.getState().set({ at: caretRect(mf), kind: k?.id ?? null });
     });

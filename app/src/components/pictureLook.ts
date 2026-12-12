@@ -222,6 +222,8 @@ export function caretAt(map: PictureMap, pos: number, fallbackH: number): { x: n
     const nextOff = next ? map.model.offsetOf(next) : -1;
     const r = nextOff > 0 ? map.extent[nextOff] : undefined;
     if (r) return { x: r.x, ...span(r)! };
+    const cell = emptyCellCaret(map, a, fallbackH);
+    if (cell) return cell;
     const parent = a.parent;
     const pOff = parent && parent.type !== "root" ? map.model.offsetOf(parent) : -1;
     const pr = pOff > 0 ? map.extent[pOff] : undefined;
@@ -232,6 +234,62 @@ export function caretAt(map: PictureMap, pos: number, fallbackH: number): { x: n
   if (r) return { x: r.x + r.w, ...span(r)! };
   // Nothing drawn for it (a space): after the previous atom.
   return pos > 0 ? caretAt(map, pos - 1, fallbackH) : null;
+}
+
+/** What is drawn of one cell of a multi-line equation (or matrix). */
+function cellRect(map: PictureMap, arr: Atom, r: number, c: number): Rect | undefined {
+  let rect: Rect | undefined;
+  for (const x of arr.rows?.[r]?.[c] ?? []) if (x.type !== "first") rect = union(rect, map.extent[map.model.offsetOf(x)]);
+  return rect;
+}
+
+/**
+ * The caret in an empty cell (a new line after Enter draws nothing): on that line, at the alignment
+ * point of its column, so the caret goes down to the new line instead of jumping back to the first.
+ */
+function emptyCellCaret(map: PictureMap, a: Atom, fallbackH: number): { x: number; y: number; h: number } | null {
+  const arr = a.parent;
+  const at = a.parentBranch;
+  if (!arr?.rows || !Array.isArray(at)) return null;
+  const [r, c] = at;
+  const rows = arr.rows;
+  const cols = Math.max(...rows.map((row) => row.length));
+  // The line: another cell of the same row, else one line pitch per row from the nearest drawn line.
+  const h = fallbackH * 0.7;
+  const pitch = fallbackH * 1.3;
+  const lineRect = (k: number) => rows[k]?.reduce<Rect | undefined>((acc, _, j) => union(acc, cellRect(map, arr, k, j)), undefined);
+  let mid: number | undefined;
+  for (let d = 0; d < rows.length && mid === undefined; d++)
+    for (const k of d ? [r - d, r + d] : [r]) {
+      const line = k >= 0 && k < rows.length ? lineRect(k) : undefined;
+      if (line) {
+        mid = line.y + line.h / 2 + (r - k) * pitch;
+        break;
+      }
+    }
+  if (mid === undefined) return null;
+  const y = mid - h / 2;
+  // The column: aligned has right-aligned (even) and left-aligned (odd) columns meeting at the & point;
+  // one column (gathered, multline) is centred.
+  let x: number | undefined;
+  const column = (j: number) => rows.map((_, k) => cellRect(map, arr, k, j)).filter((q): q is Rect => !!q);
+  if (cols > 1) {
+    const own = column(c);
+    if (own.length) x = c % 2 ? Math.min(...own.map((q) => q.x)) : Math.max(...own.map((q) => q.x + q.w));
+    else if (c % 2) {
+      const left = column(c - 1);
+      if (left.length) x = Math.max(...left.map((q) => q.x + q.w));
+    } else if (c + 1 < cols) {
+      const right = column(c + 1);
+      if (right.length) x = Math.min(...right.map((q) => q.x));
+    }
+  }
+  if (x === undefined) {
+    const all = rows.reduce<Rect | undefined>((acc, _, k) => union(acc, lineRect(k)), undefined);
+    if (!all) return null;
+    x = all.x + all.w / 2;
+  }
+  return { x, y, h };
 }
 
 function siblings(a: Atom): Atom[] | undefined {

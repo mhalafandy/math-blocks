@@ -488,6 +488,39 @@ const BIG = {
   tall: "\\mathbf{M}=\\begin{bmatrix}" + Array.from({ length: 12 }, (_, r) => Array.from({ length: 6 }, (_, c) => `m_{${r}${c}}`).join("&")).join("\\\\") + "\\end{bmatrix}+\\begin{cases}1&x>0\\\\0&x=0\\\\-1&x<0\\end{cases}",
   derivation: "\\begin{aligned}" + Array.from({ length: 8 }, (_, i) => `f_{${i}}(x)&=\\frac{\\mathrm{d}}{\\mathrm{d}x}\\left(\\sum_{k=0}^{${i + 3}}c_k x^k\\right)+\\int_0^x g_{${i}}(t)\\,\\mathrm{d}t`).join("\\\\") + "\\end{aligned}",
 };
+// Enter in a display equation: a new line, the caret drawn on it, and what is typed next goes there.
+{
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => console.log("page error:", e.message));
+  await open(page);
+  for (const [name, latex, after] of [["aligned at =", "x=a+b", /\\\\\s*&\s*c\s*\\end\{aligned\}$/], ["centred lines", "a+b", /\\\\\s*c\s*\\end\{gathered\}$/]] as const) {
+    await page.evaluate((l) => {
+      const mf = document.querySelector("math-field") as unknown as HTMLElement & { value: string; focus: () => void; executeCommand: (c: string) => void };
+      mf.value = l;
+      mf.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true }));
+      mf.focus();
+      mf.executeCommand("moveToMathfieldEnd");
+    }, latex);
+    await page.waitForTimeout(800);
+    // The caret at the end of the first line, then after Enter: a line lower (the picture has padding, so not its box).
+    const caretTop = () =>
+      page.evaluate(() => {
+        const c = document.querySelector(".picture-look-caret") as HTMLElement | null;
+        return c && c.style.display === "block" ? c.getBoundingClientRect() : null;
+      });
+    const before = await caretTop();
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(800);
+    const caret = await caretTop();
+    check(!!before && !!caret && caret.top >= before.top + before.height * 0.8, `editor, Enter (${name}): the caret is drawn on the new line`);
+    await page.keyboard.type("c");
+    await page.waitForTimeout(400);
+    const value = await page.evaluate(() => (document.querySelector("math-field") as unknown as { value: string }).value);
+    check(after.test(value), `editor, Enter (${name}): what is typed next goes on the new line (${value})`);
+  }
+  await ctx.close();
+}
 {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const page = await ctx.newPage();

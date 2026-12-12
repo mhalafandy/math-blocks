@@ -51,6 +51,9 @@ function rewriteAtCaret(mf: Field, fn: (latexWithCaret: string) => LineResult) {
     if (!mf.getValue(i, i + 1, "latex").includes(CARET)) continue;
     mf.selection = { ranges: [[i, i + 1]], direction: "forward" };
     mf.executeCommand("deleteBackward");
+    // Deleting the marker from a line of its own (gathered: one cell) leaves MathLive's caret after the
+    // whole equation; the offsets before the marker are unchanged, so the caret goes back where it was.
+    mf.position = i;
     break;
   }
   app.setLatex(fromMathLive(mf.value).replaceAll(CARET, ""), "visual");
