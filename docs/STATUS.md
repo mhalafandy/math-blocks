@@ -4,7 +4,7 @@ Updated at the end of every round. Public repository: generic content only. Earl
 
 ## Latest round — 0.1.193 (self-test of 0.1.192 on the owner's PC)
 
-**Stable: 0.1.183.** **Test channel:** 0.1.193 — CI: pending. 0.1.192 CI passed (run 48965784792). **Gate:** core self-test `RESULT: PASS`, the manual checks, then Promote.
+**Stable: 0.1.183.** **Test channel:** 0.1.193 — CI: passed (run 48983267374). 0.1.192 CI passed (run 48965784792). **Gate:** core self-test `RESULT: PASS`, the manual checks, then Promote.
 
 **Run on this PC with 0.1.192 (app and add-in):**
 - Core self-test: 345 checks, 323 passed, **1 failed**, 21 information (report 2026-12-12 16.58.15). Everything else passed, including the new "Chapter file not open in Word" section: 3 linked copies replaced on disk, Word reads all three as the new version, the file's registry holds version 2.
