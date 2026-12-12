@@ -4,7 +4,7 @@ Updated at the end of every round. Public repository: generic content only. Earl
 
 ## Latest round — 0.1.194 (the editor's caret shows where typing goes)
 
-**Stable: 0.1.193** (promoted 2026-12-12, run 48992571252). **Test channel:** 0.1.194 — CI: pending. **Gate:** core self-test `RESULT: PASS`, the manual checks, then Promote.
+**Stable: 0.1.193** (promoted 2026-12-12, run 48992571252). **Test channel:** 0.1.194 — CI: passed (run 48994141947). **Gate:** core self-test `RESULT: PASS`, the manual checks, then Promote.
 
 **Built:**
 - **Caret size:** as tall as the text where it is, on its baseline: smaller in superscripts, subscripts and small fractions, back to the line's size after them; it follows into numerators, denominators, roots and brackets. The renderer now tells the editor each character's size.
